@@ -360,6 +360,63 @@
 
     .vd-remove-btn:hover { background: #ffe0e0; }
 
+    /* ── Create topic form ── */
+    .create-topic-form {
+      background: #fff;
+      border-radius: 6px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      padding: 20px 24px 22px;
+      margin-bottom: 28px;
+    }
+
+    .create-topic-form h2 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #4C0000;
+      margin-bottom: 16px;
+    }
+
+    .ctf-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 600px) { .ctf-row { grid-template-columns: 1fr; } }
+
+    .ctf-field { display: flex; flex-direction: column; gap: 5px; }
+    .ctf-field label { font-size: 11px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: #999; }
+    .ctf-field input {
+      font-family: 'Josefin Sans', sans-serif;
+      font-size: 14px;
+      padding: 8px 12px;
+      border: 1.5px solid #d0b0b0;
+      border-radius: 4px;
+      outline: none;
+    }
+    .ctf-field input:focus { border-color: #4C0000; }
+    .ctf-field.full { grid-column: 1 / -1; }
+
+    .ctf-submit {
+      font-family: 'Josefin Sans', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 9px 24px;
+      background: #4C0000;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .ctf-submit:hover { background: #6B0000; }
+    .ctf-submit:disabled { opacity: 0.6; cursor: default; }
+
     /* ── Loading / empty ── */
     .admin-info {
       text-align: center;
@@ -392,6 +449,28 @@
     <div class="stat-card"><div class="stat-num" id="stat-matched">—</div><div class="stat-label">Matched</div></div>
     <div class="stat-card"><div class="stat-num" id="stat-closed">—</div><div class="stat-label">Closed</div></div>
     <div class="stat-card"><div class="stat-num" id="stat-total">—</div><div class="stat-label">Total</div></div>
+  </div>
+
+  <!-- ── Create topic ── -->
+  <div class="create-topic-form">
+    <h2>Create New Topic</h2>
+    <div class="ctf-row">
+      <div class="ctf-field full">
+        <label for="ctf-title">Debate title</label>
+        <input type="text" id="ctf-title" placeholder="e.g. Should billionaires exist?">
+      </div>
+    </div>
+    <div class="ctf-row">
+      <div class="ctf-field">
+        <label for="ctf-pos-a">Side A</label>
+        <input type="text" id="ctf-pos-a" placeholder="e.g. Yes">
+      </div>
+      <div class="ctf-field">
+        <label for="ctf-pos-b">Side B</label>
+        <input type="text" id="ctf-pos-b" placeholder="e.g. No">
+      </div>
+    </div>
+    <button class="ctf-submit" id="ctf-submit">Create topic</button>
   </div>
 
   <div class="filter-bar">
@@ -652,6 +731,44 @@ document.querySelectorAll('.filter-btn').forEach(btn => {
 });
 
 document.getElementById('vd-add-btn').addEventListener('click', addVerifiedDebater);
+
+// ── Create topic ────────────────────────────────────────────────
+
+document.getElementById('ctf-submit').addEventListener('click', async () => {
+  const title = document.getElementById('ctf-title').value.trim();
+  const posA  = document.getElementById('ctf-pos-a').value.trim();
+  const posB  = document.getElementById('ctf-pos-b').value.trim();
+
+  if (!title || !posA || !posB) {
+    alert('Please fill in the debate title and both sides.');
+    return;
+  }
+
+  const btn = document.getElementById('ctf-submit');
+  btn.disabled = true;
+  btn.textContent = 'Creating…';
+
+  try {
+    const res = await fetch('/admin/api/challenges', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, position_a: posA, position_b: posB }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Failed');
+    }
+    document.getElementById('ctf-title').value = '';
+    document.getElementById('ctf-pos-a').value = '';
+    document.getElementById('ctf-pos-b').value = '';
+    await loadChallenges();
+  } catch (err) {
+    alert('Could not create topic: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Create topic';
+  }
+});
 
 loadChallenges();
 loadVerifiedDebaters();

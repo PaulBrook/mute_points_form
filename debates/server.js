@@ -63,6 +63,7 @@ async function initSchema() {
     );
 
     ALTER TABLE pending_acceptances ADD COLUMN IF NOT EXISTS acceptor_position TEXT;
+    ALTER TABLE challenges ALTER COLUMN challenger_position DROP NOT NULL;
 
     CREATE TABLE IF NOT EXISTS verified_debaters (
       email        TEXT PRIMARY KEY,
@@ -739,6 +740,27 @@ app.get('/admin/api/challenges', requireAdmin, async (req, res) => {
       challenger_links: normalizeLinks(r.challenger_links),
       acceptor_links:   normalizeLinks(r.acceptor_links),
     })));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.post('/admin/api/challenges', requireAdmin, async (req, res) => {
+  const title = trimStr(req.body.title, 200);
+  const posA  = trimStr(req.body.position_a, 100);
+  const posB  = trimStr(req.body.position_b, 100);
+  if (!title || !posA || !posB) {
+    return res.status(400).json({ error: 'Title and both positions are required.' });
+  }
+  const id = randomUUID();
+  try {
+    await pool.query(`
+      INSERT INTO challenges
+        (id, title, position_a, position_b, challenger_position, challenger_name, challenger_email, status)
+      VALUES ($1, $2, $3, $4, NULL, '', '', 'open')
+    `, [id, title, posA, posB]);
+    res.json({ success: true, id });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error.' });

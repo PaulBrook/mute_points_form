@@ -277,6 +277,8 @@
     .action-btn.reopen-btn:hover { background: #c8e6c9; }
     .action-btn.delete-btn { background: #fff0f0; color: #c00000; }
     .action-btn.delete-btn:hover { background: #ffe0e0; }
+    .action-btn.confirm-btn { background: #e8f5e9; color: #1f7a45; padding: 1px 6px; font-size: 11px; vertical-align: middle; }
+    .action-btn.confirm-btn:hover { background: #c8e6c9; }
 
     /* ── Pending notice ── */
     .pending-notice {
@@ -551,7 +553,7 @@ function renderCard(c) {
   actions += ` <button class="action-btn delete-btn" data-id="${c.id}" data-action="remove">Remove</button>`;
 
   const pendingAcceptance = c.pending_name
-    ? `<br><span class="pending-notice">Pending acceptance: ${esc(c.pending_name)} — expires ${fmt(c.pending_expires)}</span>`
+    ? `<br><span class="pending-notice">Pending acceptance: ${esc(c.pending_name)} — expires ${fmt(c.pending_expires)} <button class="action-btn confirm-btn" data-id="${c.id}" data-action="confirm">Confirm</button></span>`
     : '';
   const matchedLine = c.accepted_at ? `<br>Matched: ${fmt(c.accepted_at)}` : '';
 
@@ -619,6 +621,18 @@ async function setStatus(id, action) {
     if (!confirm('Permanently remove this debate?')) return;
     try {
       const res = await fetch(`/admin/api/challenges/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed');
+      await loadChallenges();
+    } catch {
+      alert('Action failed. Please try again.');
+    }
+    return;
+  }
+
+  if (action === 'confirm') {
+    if (!confirm('Confirm this acceptance on behalf of the user?')) return;
+    try {
+      const res = await fetch(`/admin/api/challenges/${id}/confirm-acceptance`, { method: 'POST' });
       if (!res.ok) throw new Error('Failed');
       await loadChallenges();
     } catch {

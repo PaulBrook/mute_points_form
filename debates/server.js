@@ -728,7 +728,8 @@ app.get('/admin/api/challenges', requireAdmin, async (req, res) => {
       SELECT
         c.*, a.acceptor_name, a.acceptor_email, a.acceptor_links,
         a.created_at AS accepted_at,
-        pa.acceptor_name AS pending_name, pa.acceptor_email AS pending_email,
+        pa.id AS pending_id, pa.acceptor_name AS pending_name, pa.acceptor_email AS pending_email,
+        pa.acceptor_links AS pending_links, pa.acceptor_position AS pending_position,
         pa.verify_expires AS pending_expires
       FROM challenges c
       LEFT JOIN acceptances a ON a.challenge_id = c.id
@@ -774,6 +775,68 @@ app.post('/admin/api/challenges/:id/status', requireAdmin, async (req, res) => {
   }
   try {
     await pool.query('UPDATE challenges SET status = $1 WHERE id = $2', [status, req.params.id]);
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.post('/admin/api/challenges/:id/confirm-acceptance', requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  try {
+    const { rows: pRows } = await pool.query(
+      `SELECT * FROM pending_acceptances WHERE challenge_id = $1 AND verify_expires > NOW()`, [id]
+    );
+    const pending = pRows[0];
+    if (!pending) return res.status(404).json({ error: 'No pending acceptance found.' });
+
+    const { rows: cRows } = await pool.query(
+      `SELECT * FROM challenges WHERE id = $1 AND status = 'open'`, [id]
+    );
+    const challenge = cRows[0];
+    if (!challenge) return res.status(400).json({ error: 'Challenge not open.' });
+
+    const bothOpen = !challenge.challenger_position;
+    const acceptorPos = pending.acceptor_position || (challenge.challenger_position === 'A' ? challenge.position_b : challenge.position_a);
+
+    const client = await pool.connect();
+    let raceCondition = false;
+    try {
+      await client.query('BEGIN');
+      if (bothOpen) {
+        const claimedA = pending.acceptor_position === challenge.position_a;
+        const newPos = claimedA ? 'A' : 'B';
+        const result = await client.query(
+          `UPDATE challenges
+           SET challenger_name = $1, challenger_email = $2, challenger_links = $3, challenger_position = $4
+           WHERE id = $5 AND status = 'open' AND (challenger_position IS NULL OR challenger_position = '')`,
+          [pending.acceptor_name, pending.acceptor_email, JSON.stringify(pending.acceptor_links), newPos, id]
+        );
+        if (result.rowCount === 0) { raceCondition = true; await client.query('ROLLBACK'); }
+        else { await client.query(`DELETE FROM pending_acceptances WHERE id = $1`, [pending.id]); await client.query('COMMIT'); }
+      } else {
+        const result = await client.query(
+          `UPDATE challenges SET status = 'matched' WHERE id = $1 AND status = 'open'`, [id]
+        );
+        if (result.rowCount === 0) { raceCondition = true; await client.query('ROLLBACK'); }
+        else {
+          await client.query(`
+            INSERT INTO acceptances (id, challenge_id, acceptor_name, acceptor_email, acceptor_links)
+            VALUES ($1,$2,$3,$4,$5)
+          `, [randomUUID(), id, pending.acceptor_name, pending.acceptor_email, JSON.stringify(pending.acceptor_links)]);
+          await client.query(`DELETE FROM pending_acceptances WHERE id = $1`, [pending.id]);
+          await client.query('COMMIT');
+        }
+      }
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    if (raceCondition) return res.status(409).json({ error: 'Race condition — challenge already matched.' });
     res.json({ success: true });
   } catch (err) {
     console.error(err);

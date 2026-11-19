@@ -281,6 +281,7 @@ app.get('/api/challenges', async (req, res) => {
       WHERE c.status IN ('open', 'matched', 'closed')
       ORDER BY
         CASE c.status WHEN 'open' THEN 0 WHEN 'matched' THEN 1 ELSE 2 END,
+        CASE WHEN c.status = 'open' AND c.challenger_position IS NOT NULL AND c.challenger_position != '' THEN 0 ELSE 1 END,
         c.created_at DESC
     `);
 
@@ -734,7 +735,10 @@ app.get('/admin/api/challenges', requireAdmin, async (req, res) => {
       FROM challenges c
       LEFT JOIN acceptances a ON a.challenge_id = c.id
       LEFT JOIN pending_acceptances pa ON pa.challenge_id = c.id
-      ORDER BY c.created_at DESC
+      ORDER BY
+        CASE c.status WHEN 'open' THEN 0 WHEN 'matched' THEN 1 ELSE 2 END,
+        CASE WHEN c.status = 'open' AND c.challenger_position IS NOT NULL AND c.challenger_position != '' THEN 0 ELSE 1 END,
+        c.created_at DESC
     `);
     res.json(rows.map(r => ({
       ...r,

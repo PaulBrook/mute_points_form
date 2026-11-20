@@ -761,14 +761,31 @@ app.post('/admin/api/challenges', requireAdmin, async (req, res) => {
   const name  = trimStr(req.body.challenger_name,  100) || '';
   const email = trimStr(req.body.challenger_email, 200) || '';
   const pos   = req.body.challenger_position === 'B' ? 'B' : (name ? 'A' : null);
+  const links = parseLinks(Array.isArray(req.body.challenger_links) ? req.body.challenger_links : []);
   const id = randomUUID();
   try {
     await pool.query(`
       INSERT INTO challenges
-        (id, title, position_a, position_b, challenger_position, challenger_name, challenger_email, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, 'open')
-    `, [id, title, posA, posB, pos, name, email]);
+        (id, title, position_a, position_b, challenger_position, challenger_name, challenger_email, challenger_links, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open')
+    `, [id, title, posA, posB, pos, name, email, JSON.stringify(links)]);
     res.json({ success: true, id });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.post('/admin/api/challenges/:id/challenger', requireAdmin, async (req, res) => {
+  const name  = trimStr(req.body.name,  100) || '';
+  const email = trimStr(req.body.email, 200) || '';
+  const links = parseLinks(Array.isArray(req.body.links) ? req.body.links : []);
+  try {
+    await pool.query(
+      `UPDATE challenges SET challenger_name = $1, challenger_email = $2, challenger_links = $3 WHERE id = $4`,
+      [name, email, JSON.stringify(links), req.params.id]
+    );
+    res.json({ success: true });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error.' });

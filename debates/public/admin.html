@@ -412,6 +412,9 @@
     }
     .ctf-field select:focus { border-color: #4C0000; }
     .ctf-challenger-row { border-top: 1px solid #e8d8d8; padding-top: 12px; margin-top: 4px; }
+    .edit-challenger-form { border-top: 1px solid #e8d8d8; padding: 12px 0 4px; margin-top: 8px; display: none; }
+    .action-btn.edit-btn { background: #f0f0f0; color: #333; }
+    .action-btn.edit-btn:hover { background: #e0e0e0; }
 
     .ctf-submit {
       font-family: 'Josefin Sans', sans-serif;
@@ -500,6 +503,16 @@
         </select>
       </div>
     </div>
+    <div class="ctf-row ctf-challenger-row" style="border-top:none;padding-top:0;margin-top:-4px">
+      <div class="ctf-field">
+        <label for="ctf-url">Website / link URL <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <input type="url" id="ctf-url" placeholder="https://…">
+      </div>
+      <div class="ctf-field">
+        <label for="ctf-link-label">Link label <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <input type="text" id="ctf-link-label" placeholder="e.g. My website">
+      </div>
+    </div>
     <button class="ctf-submit" id="ctf-submit">Create topic</button>
   </div>
 
@@ -578,12 +591,40 @@ function renderCard(c) {
   let actions = '';
   if (c.status === 'pending')  actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Publish</button>`;
   if (c.status === 'closed') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Reopen</button>`;
+  if (c.status !== 'deleted') actions += ` <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-challenger">Edit challenger</button>`;
   actions += ` <button class="action-btn delete-btn" data-id="${c.id}" data-action="remove">Remove</button>`;
 
   const pendingAcceptance = c.pending_name
     ? `<br><span class="pending-notice">Pending acceptance: ${esc(c.pending_name)} — expires ${fmt(c.pending_expires)} <button class="action-btn confirm-btn" data-id="${c.id}" data-action="confirm">Confirm</button></span>`
     : '';
   const matchedLine = c.accepted_at ? `<br>Matched: ${fmt(c.accepted_at)}` : '';
+
+  const firstLink = (c.challenger_links || [])[0];
+  const editForm = `
+    <div class="edit-challenger-form" id="ecf-${c.id}">
+      <div class="ctf-row">
+        <div class="ctf-field">
+          <label>Name</label>
+          <input type="text" id="ecf-name-${c.id}" value="${esc(c.challenger_name || '')}" placeholder="e.g. Alice Smith">
+        </div>
+        <div class="ctf-field">
+          <label>Email</label>
+          <input type="email" id="ecf-email-${c.id}" value="${esc(c.challenger_email || '')}" placeholder="e.g. alice@example.com">
+        </div>
+      </div>
+      <div class="ctf-row">
+        <div class="ctf-field">
+          <label>Website / link URL</label>
+          <input type="url" id="ecf-url-${c.id}" value="${esc(firstLink?.url || '')}" placeholder="https://…">
+        </div>
+        <div class="ctf-field">
+          <label>Link label <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+          <input type="text" id="ecf-label-${c.id}" value="${esc(firstLink?.label || '')}" placeholder="e.g. My website">
+        </div>
+      </div>
+      <button class="action-btn reopen-btn" data-id="${c.id}" data-action="save-challenger">Save</button>
+      <button class="action-btn" data-id="${c.id}" data-action="cancel-edit" style="background:#f0f0f0;color:#333">Cancel</button>
+    </div>`;
 
   return `
     <div class="admin-card status-${esc(c.status)}" data-id="${c.id}">
@@ -595,6 +636,7 @@ function renderCard(c) {
         ${slotA}
         ${slotB}
       </div>
+      ${editForm}
       <div class="admin-actions">
         <div class="admin-date">Posted: ${fmt(c.created_at)}${matchedLine}${pendingAcceptance}</div>
         ${actions}
@@ -653,6 +695,38 @@ async function setStatus(id, action) {
       await loadChallenges();
     } catch {
       alert('Action failed. Please try again.');
+    }
+    return;
+  }
+
+  if (action === 'edit-challenger') {
+    const form = document.getElementById(`ecf-${id}`);
+    if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    return;
+  }
+
+  if (action === 'cancel-edit') {
+    const form = document.getElementById(`ecf-${id}`);
+    if (form) form.style.display = 'none';
+    return;
+  }
+
+  if (action === 'save-challenger') {
+    const name  = document.getElementById(`ecf-name-${id}`).value.trim();
+    const email = document.getElementById(`ecf-email-${id}`).value.trim();
+    const url   = document.getElementById(`ecf-url-${id}`).value.trim();
+    const label = document.getElementById(`ecf-label-${id}`).value.trim();
+    const links = url ? [{ url, label }] : [];
+    try {
+      const res = await fetch(`/admin/api/challenges/${id}/challenger`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, links }),
+      });
+      if (!res.ok) throw new Error('Failed');
+      await loadChallenges();
+    } catch {
+      alert('Save failed. Please try again.');
     }
     return;
   }
@@ -780,9 +854,11 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
   const title = document.getElementById('ctf-title').value.trim();
   const posA  = document.getElementById('ctf-pos-a').value.trim();
   const posB  = document.getElementById('ctf-pos-b').value.trim();
-  const name  = document.getElementById('ctf-name').value.trim();
-  const email = document.getElementById('ctf-email').value.trim();
-  const side  = document.getElementById('ctf-side').value;
+  const name     = document.getElementById('ctf-name').value.trim();
+  const email    = document.getElementById('ctf-email').value.trim();
+  const side     = document.getElementById('ctf-side').value;
+  const url      = document.getElementById('ctf-url').value.trim();
+  const linklabel = document.getElementById('ctf-link-label').value.trim();
 
   if (!title || !posA || !posB) {
     alert('Please fill in the debate title and both sides.');
@@ -798,7 +874,10 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
   btn.textContent = 'Creating…';
 
   const payload = { title, position_a: posA, position_b: posB };
-  if (name && email) { payload.challenger_name = name; payload.challenger_email = email; payload.challenger_position = side; }
+  if (name && email) {
+    payload.challenger_name = name; payload.challenger_email = email; payload.challenger_position = side;
+    if (url) payload.challenger_links = [{ url, label: linklabel }];
+  }
 
   try {
     const res = await fetch('/admin/api/challenges', {
@@ -813,9 +892,11 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
     document.getElementById('ctf-title').value = '';
     document.getElementById('ctf-pos-a').value = '';
     document.getElementById('ctf-pos-b').value = '';
-    document.getElementById('ctf-name').value  = '';
-    document.getElementById('ctf-email').value = '';
-    document.getElementById('ctf-side').value  = 'A';
+    document.getElementById('ctf-name').value       = '';
+    document.getElementById('ctf-email').value      = '';
+    document.getElementById('ctf-side').value       = 'A';
+    document.getElementById('ctf-url').value        = '';
+    document.getElementById('ctf-link-label').value = '';
     await loadChallenges();
   } catch (err) {
     alert('Could not create topic: ' + err.message);

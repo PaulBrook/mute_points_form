@@ -401,6 +401,17 @@
     }
     .ctf-field input:focus { border-color: #4C0000; }
     .ctf-field.full { grid-column: 1 / -1; }
+    .ctf-field select {
+      font-family: 'Josefin Sans', sans-serif;
+      font-size: 14px;
+      padding: 8px 12px;
+      border: 1.5px solid #d0b0b0;
+      border-radius: 4px;
+      outline: none;
+      background: #fff;
+    }
+    .ctf-field select:focus { border-color: #4C0000; }
+    .ctf-challenger-row { border-top: 1px solid #e8d8d8; padding-top: 12px; margin-top: 4px; }
 
     .ctf-submit {
       font-family: 'Josefin Sans', sans-serif;
@@ -470,6 +481,23 @@
       <div class="ctf-field">
         <label for="ctf-pos-b">Side B</label>
         <input type="text" id="ctf-pos-b" placeholder="e.g. No">
+      </div>
+    </div>
+    <div class="ctf-row ctf-challenger-row">
+      <div class="ctf-field">
+        <label for="ctf-name">Challenger name <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <input type="text" id="ctf-name" placeholder="e.g. Alice Smith">
+      </div>
+      <div class="ctf-field">
+        <label for="ctf-email">Challenger email</label>
+        <input type="email" id="ctf-email" placeholder="e.g. alice@example.com">
+      </div>
+      <div class="ctf-field">
+        <label for="ctf-side">Their side</label>
+        <select id="ctf-side">
+          <option value="A">Side A</option>
+          <option value="B">Side B</option>
+        </select>
       </div>
     </div>
     <button class="ctf-submit" id="ctf-submit">Create topic</button>
@@ -752,9 +780,16 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
   const title = document.getElementById('ctf-title').value.trim();
   const posA  = document.getElementById('ctf-pos-a').value.trim();
   const posB  = document.getElementById('ctf-pos-b').value.trim();
+  const name  = document.getElementById('ctf-name').value.trim();
+  const email = document.getElementById('ctf-email').value.trim();
+  const side  = document.getElementById('ctf-side').value;
 
   if (!title || !posA || !posB) {
     alert('Please fill in the debate title and both sides.');
+    return;
+  }
+  if (name && !email) {
+    alert('Please enter the challenger\'s email address.');
     return;
   }
 
@@ -762,11 +797,14 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
   btn.disabled = true;
   btn.textContent = 'Creating…';
 
+  const payload = { title, position_a: posA, position_b: posB };
+  if (name && email) { payload.challenger_name = name; payload.challenger_email = email; payload.challenger_position = side; }
+
   try {
     const res = await fetch('/admin/api/challenges', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, position_a: posA, position_b: posB }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -775,6 +813,9 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
     document.getElementById('ctf-title').value = '';
     document.getElementById('ctf-pos-a').value = '';
     document.getElementById('ctf-pos-b').value = '';
+    document.getElementById('ctf-name').value  = '';
+    document.getElementById('ctf-email').value = '';
+    document.getElementById('ctf-side').value  = 'A';
     await loadChallenges();
   } catch (err) {
     alert('Could not create topic: ' + err.message);

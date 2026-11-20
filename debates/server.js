@@ -758,13 +758,16 @@ app.post('/admin/api/challenges', requireAdmin, async (req, res) => {
   if (!title || !posA || !posB) {
     return res.status(400).json({ error: 'Title and both positions are required.' });
   }
+  const name  = trimStr(req.body.challenger_name,  100) || '';
+  const email = trimStr(req.body.challenger_email, 200) || '';
+  const pos   = req.body.challenger_position === 'B' ? 'B' : (name ? 'A' : null);
   const id = randomUUID();
   try {
     await pool.query(`
       INSERT INTO challenges
         (id, title, position_a, position_b, challenger_position, challenger_name, challenger_email, status)
-      VALUES ($1, $2, $3, $4, NULL, '', '', 'open')
-    `, [id, title, posA, posB]);
+      VALUES ($1, $2, $3, $4, $5, $6, $7, 'open')
+    `, [id, title, posA, posB, pos, name, email]);
     res.json({ success: true, id });
   } catch (err) {
     console.error(err);

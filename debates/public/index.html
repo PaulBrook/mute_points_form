@@ -178,9 +178,10 @@
       margin-top: 2px;
     }
 
-    .status-pill.open    { background: rgba(255,255,255,0.18); color: #fff; }
-    .status-pill.matched { background: #1f7a45; color: #fff; }
-    .status-pill.closed  { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.5); }
+    .status-pill.open      { background: rgba(255,255,255,0.18); color: #fff; }
+    .status-pill.needs-one { background: #c87800; color: #fff; }
+    .status-pill.matched   { background: #1f7a45; color: #fff; }
+    .status-pill.closed    { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.5); }
 
     /* ── Matchup grid ── */
     .matchup {
@@ -1145,9 +1146,9 @@ function renderCard(c) {
     : `Posted ${timeAgo(c.created_at)}`;
 
   const bothOpen = !challengerInA && !challengerInB;
-  const openLabel = bothOpen ? 'Both sides open' : 'Seeking opponent';
-  const statusLabels = { open: openLabel, matched: 'Matched', closed: 'Closed' };
-  const statusBadge  = `<span class="status-pill ${esc(c.status)}">${esc(statusLabels[c.status] || c.status)}</span>`;
+  const statusLabels = { open: bothOpen ? 'Both sides open' : '1 debater needed', matched: 'Matched', closed: 'Closed' };
+  const pillClass = c.status === 'open' && !bothOpen ? 'needs-one' : c.status;
+  const statusBadge  = `<span class="status-pill ${esc(pillClass)}">${esc(statusLabels[c.status] || c.status)}</span>`;
 
   const sourceLabel = bothOpen
     ? 'Proposed by Mute Points'
@@ -1194,12 +1195,17 @@ async function loadChallenges() {
       return;
     }
 
-    const open    = challenges.filter(c => c.status === 'open');
-    const rest    = challenges.filter(c => c.status !== 'open');
+    const openWithOne   = challenges.filter(c => c.status === 'open' && c.challenger_position);
+    const openBothSides = challenges.filter(c => c.status === 'open' && !c.challenger_position);
+    const rest          = challenges.filter(c => c.status !== 'open');
     let html = '';
-    if (open.length) {
-      html += `<p class="section-label">Looking for debaters</p>`;
-      html += open.map(renderCard).join('');
+    if (openWithOne.length) {
+      html += `<p class="section-label">Need one more debater</p>`;
+      html += openWithOne.map(renderCard).join('');
+    }
+    if (openBothSides.length) {
+      html += `<p class="section-label">Both sides open</p>`;
+      html += openBothSides.map(renderCard).join('');
     }
     if (rest.length) {
       html += `<p class="section-label">Recent matches</p>`;

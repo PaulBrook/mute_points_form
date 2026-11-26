@@ -868,6 +868,34 @@ app.post('/admin/api/challenges/:id/confirm-acceptance', requireAdmin, async (re
   }
 });
 
+app.post('/admin/api/challenges/:id/unmatch', requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  try {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        `UPDATE challenges SET status = 'open' WHERE id = $1 AND status = 'matched'`, [id]
+      );
+      if (result.rowCount === 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Challenge is not matched.' });
+      }
+      await client.query('DELETE FROM acceptances WHERE challenge_id = $1', [id]);
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
 app.delete('/admin/api/challenges/:id', requireAdmin, async (req, res) => {
   try {
     await pool.query('DELETE FROM acceptances WHERE challenge_id = $1', [req.params.id]);

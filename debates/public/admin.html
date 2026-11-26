@@ -591,6 +591,7 @@ function renderCard(c) {
   let actions = '';
   if (c.status === 'pending')  actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Publish</button>`;
   if (c.status === 'closed') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Reopen</button>`;
+  if (c.status === 'matched') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="unmatch">Unmatch</button>`;
   if (c.status !== 'deleted') actions += ` <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-challenger">Edit challenger</button>`;
   actions += ` <button class="action-btn delete-btn" data-id="${c.id}" data-action="remove">Remove</button>`;
 
@@ -727,6 +728,18 @@ async function setStatus(id, action) {
       await loadChallenges();
     } catch {
       alert('Save failed. Please try again.');
+    }
+    return;
+  }
+
+  if (action === 'unmatch') {
+    if (!confirm('Remove the matched opponent and reopen this debate?')) return;
+    try {
+      const res = await fetch(`/admin/api/challenges/${id}/unmatch`, { method: 'POST' });
+      if (!res.ok) throw new Error('Failed');
+      await loadChallenges();
+    } catch {
+      alert('Action failed. Please try again.');
     }
     return;
   }

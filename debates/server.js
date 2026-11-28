@@ -912,11 +912,15 @@ app.post('/admin/api/challenges/:id/acceptor', requireAdmin, async (req, res) =>
       const ch = cRows[0];
       if (!ch) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Challenge not found.' }); }
       const bothOpen = !ch.challenger_position;
+      const hasChallenger = ch.challenger_name && ch.challenger_name.trim();
       if (ch.status === 'open') {
-        await client.query(
-          `UPDATE challenges SET status = 'matched'${bothOpen ? ", challenger_position = 'B'" : ''} WHERE id = $1`,
-          [id]
-        );
+        if (bothOpen && hasChallenger) {
+          await client.query(`UPDATE challenges SET status = 'matched', challenger_position = 'B' WHERE id = $1`, [id]);
+        } else if (bothOpen) {
+          await client.query(`UPDATE challenges SET challenger_position = 'B' WHERE id = $1`, [id]);
+        } else if (hasChallenger) {
+          await client.query(`UPDATE challenges SET status = 'matched' WHERE id = $1`, [id]);
+        }
         await client.query(`DELETE FROM pending_acceptances WHERE challenge_id = $1`, [id]);
       }
       await client.query(

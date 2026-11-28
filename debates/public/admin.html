@@ -602,9 +602,12 @@ function readLinks(prefix, id) {
   })).filter(l => l.url);
 }
 
-function renderSlot(posLabel, name, email, links, isVacant) {
+function renderSlot(posLabel, name, email, links, isVacant, editAction, id) {
+  const editBtn = editAction
+    ? `<button class="action-btn edit-btn" data-id="${id}" data-action="${editAction}" style="margin-top:10px">Edit</button>`
+    : '';
   if (isVacant) {
-    return `<div class="admin-slot vacant"><div class="admin-slot-pos">${esc(posLabel)}</div>Seeking opponent</div>`;
+    return `<div class="admin-slot vacant"><div class="admin-slot-pos">${esc(posLabel)}</div>Seeking opponent${editBtn ? `<div style="margin-top:8px">${editBtn}</div>` : ''}</div>`;
   }
   const linksHtml = (links || []).map(l =>
     `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || l.url)} ↗</a></li>`
@@ -615,6 +618,7 @@ function renderSlot(posLabel, name, email, links, isVacant) {
       <div class="admin-slot-name">${esc(name)}</div>
       <div class="admin-slot-email"><a href="mailto:${esc(email)}">${esc(email)}</a></div>
       ${linksHtml ? `<ul class="admin-slot-links">${linksHtml}</ul>` : ''}
+      ${editBtn}
     </div>`;
 }
 
@@ -628,16 +632,18 @@ function renderCard(c) {
   const slotBEmail  = challengerInA ? (c.acceptor_email || '') : c.challenger_email;
   const slotBLinks  = challengerInA ? c.acceptor_links : c.challenger_links;
 
-  const slotA = renderSlot(c.position_a, slotAName, slotAEmail, slotALinks, !slotAName);
-  const slotB = renderSlot(c.position_b, slotBName, slotBEmail, slotBLinks, !slotBName);
+  const canEdit = c.status !== 'deleted';
+  const slotAAction = canEdit ? (challengerInA ? 'edit-challenger' : (c.acceptor_name ? 'edit-opponent' : null)) : null;
+  const slotBAction = canEdit ? (challengerInA ? (c.acceptor_name ? 'edit-opponent' : null) : 'edit-challenger') : null;
+
+  const slotA = renderSlot(c.position_a, slotAName, slotAEmail, slotALinks, !slotAName, slotAAction, c.id);
+  const slotB = renderSlot(c.position_b, slotBName, slotBEmail, slotBLinks, !slotBName, slotBAction, c.id);
 
   let actions = '';
   if (c.status === 'pending')  actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Publish</button>`;
   if (c.status === 'closed') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Reopen</button>`;
   if (c.status === 'matched') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="unmatch">Unmatch</button>`;
   if (c.status === 'open' && c.challenger_position) actions += ` <button class="action-btn" data-id="${c.id}" data-action="add-opponent" style="background:#e3f2fd;color:#1565c0">Add opponent</button>`;
-  if (c.acceptor_name) actions += ` <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-opponent">Edit opponent</button>`;
-  if (c.status !== 'deleted') actions += ` <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-challenger">Edit challenger</button>`;
   actions += ` <button class="action-btn delete-btn" data-id="${c.id}" data-action="remove">Remove</button>`;
 
   const pendingAcceptance = c.pending_name

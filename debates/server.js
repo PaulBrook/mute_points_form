@@ -906,27 +906,26 @@ app.post('/admin/api/challenges/:id/acceptor', requireAdmin, async (req, res) =>
       );
     } else {
       if (!name) { await client.query('ROLLBACK'); return res.json({ success: true }); }
-      const { rows: cRows } = await client.query(
-        `SELECT status, challenger_position, challenger_name FROM challenges WHERE id = $1`, [id]
-      );
-      const ch = cRows[0];
-      if (!ch) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Challenge not found.' }); }
-      const bothOpen = !ch.challenger_position;
-      const hasChallenger = ch.challenger_name && ch.challenger_name.trim();
-      if (ch.status === 'open') {
-        if (bothOpen && hasChallenger) {
-          await client.query(`UPDATE challenges SET status = 'matched', challenger_position = 'B' WHERE id = $1`, [id]);
-        } else if (bothOpen) {
-          await client.query(`UPDATE challenges SET challenger_position = 'B' WHERE id = $1`, [id]);
-        } else if (hasChallenger) {
-          await client.query(`UPDATE challenges SET status = 'matched' WHERE id = $1`, [id]);
-        }
-        await client.query(`DELETE FROM pending_acceptances WHERE challenge_id = $1`, [id]);
-      }
       await client.query(
         `INSERT INTO acceptances (id, challenge_id, acceptor_name, acceptor_email, acceptor_links) VALUES ($1,$2,$3,$4,$5)`,
         [randomUUID(), id, name, email, JSON.stringify(links)]
       );
+    }
+
+    // After upsert: match the debate if both sides now have names and it's still open
+    if (name) {
+      const { rows: cRows } = await client.query(
+        `SELECT status, challenger_position, challenger_name FROM challenges WHERE id = $1`, [id]
+      );
+      const ch = cRows[0];
+      if (ch && ch.status === 'open' && ch.challenger_name && ch.challenger_name.trim()) {
+        const bothOpen = !ch.challenger_position;
+        await client.query(
+          `UPDATE challenges SET status = 'matched'${bothOpen ? ", challenger_position = 'B'" : ''} WHERE id = $1`,
+          [id]
+        );
+        await client.query(`DELETE FROM pending_acceptances WHERE challenge_id = $1`, [id]);
+      }
     }
 
     await client.query('COMMIT');

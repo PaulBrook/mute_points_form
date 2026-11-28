@@ -907,7 +907,7 @@ app.post('/admin/api/challenges/:id/acceptor', requireAdmin, async (req, res) =>
     } else {
       if (!name) { await client.query('ROLLBACK'); return res.json({ success: true }); }
       const { rows: cRows } = await client.query(
-        `SELECT status, challenger_position FROM challenges WHERE id = $1`, [id]
+        `SELECT status, challenger_position, challenger_name FROM challenges WHERE id = $1`, [id]
       );
       const ch = cRows[0];
       if (!ch) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Challenge not found.' }); }

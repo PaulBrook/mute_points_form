@@ -556,6 +556,11 @@
     <input type="email" name="vd-email" placeholder="Email address" id="vd-email">
     <button class="vd-add-btn" id="vd-add-btn">Add</button>
   </div>
+  <div style="margin-bottom:16px">
+    <textarea id="vd-bulk" placeholder="Or paste multiple emails, one per line…" style="font-family:'Josefin Sans',sans-serif;font-size:13px;padding:8px 12px;border:1.5px solid #d0b0b0;border-radius:4px;outline:none;width:100%;min-height:80px;resize:vertical;display:block;margin-bottom:6px"></textarea>
+    <button class="vd-add-btn" id="vd-bulk-btn">Add all</button>
+    <span id="vd-bulk-status" style="font-size:13px;font-weight:300;color:#666;margin-left:10px"></span>
+  </div>
   <div id="vd-list"><div class="admin-info" style="padding:20px 0">Loading…</div></div>
 
 </div>
@@ -995,6 +1000,39 @@ async function addVerifiedDebater() {
   }
 }
 
+async function bulkAddVerifiedDebaters() {
+  const textarea = document.getElementById('vd-bulk');
+  const btn      = document.getElementById('vd-bulk-btn');
+  const status   = document.getElementById('vd-bulk-status');
+  const emails   = textarea.value.split(/[\n,]+/).map(e => e.trim().toLowerCase()).filter(e => e);
+  if (!emails.length) { alert('No emails found.'); return; }
+
+  btn.disabled = true;
+  let added = 0, failed = [];
+  status.textContent = `Adding 0 / ${emails.length}…`;
+
+  for (const email of emails) {
+    try {
+      const res = await fetch('/admin/api/verified-debaters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      if (res.ok) { added++; }
+      else { failed.push(email); }
+    } catch { failed.push(email); }
+    status.textContent = `Adding ${added} / ${emails.length}…`;
+  }
+
+  btn.disabled = false;
+  textarea.value = '';
+  status.textContent = failed.length
+    ? `Added ${added}. Failed: ${failed.join(', ')}`
+    : `Added ${added}.`;
+  await loadVerifiedDebaters();
+  await loadChallenges();
+}
+
 async function removeVerifiedDebater(email) {
   if (!confirm(`Remove verified status for ${email}?`)) return;
   try {
@@ -1021,6 +1059,7 @@ document.querySelectorAll('.filter-btn').forEach(btn => {
 });
 
 document.getElementById('vd-add-btn').addEventListener('click', addVerifiedDebater);
+document.getElementById('vd-bulk-btn').addEventListener('click', bulkAddVerifiedDebaters);
 
 // ── Create topic ────────────────────────────────────────────────
 

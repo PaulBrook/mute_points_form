@@ -592,6 +592,7 @@ function renderCard(c) {
   if (c.status === 'pending')  actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Publish</button>`;
   if (c.status === 'closed') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Reopen</button>`;
   if (c.status === 'matched') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="unmatch">Unmatch</button>`;
+  if (c.status === 'open' && c.challenger_position) actions += ` <button class="action-btn" data-id="${c.id}" data-action="add-opponent" style="background:#e3f2fd;color:#1565c0">Add opponent</button>`;
   if (c.status !== 'deleted') actions += ` <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-challenger">Edit challenger</button>`;
   actions += ` <button class="action-btn delete-btn" data-id="${c.id}" data-action="remove">Remove</button>`;
 
@@ -627,6 +628,32 @@ function renderCard(c) {
       <button class="action-btn" data-id="${c.id}" data-action="cancel-edit" style="background:#f0f0f0;color:#333">Cancel</button>
     </div>`;
 
+  const addOpponentForm = `
+    <div class="edit-challenger-form" id="aof-${c.id}">
+      <div class="ctf-row">
+        <div class="ctf-field">
+          <label>Name</label>
+          <input type="text" id="aof-name-${c.id}" placeholder="e.g. Bob Jones">
+        </div>
+        <div class="ctf-field">
+          <label>Email</label>
+          <input type="email" id="aof-email-${c.id}" placeholder="e.g. bob@example.com">
+        </div>
+      </div>
+      <div class="ctf-row">
+        <div class="ctf-field">
+          <label>Website / link URL <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+          <input type="url" id="aof-url-${c.id}" placeholder="https://…">
+        </div>
+        <div class="ctf-field">
+          <label>Link label <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+          <input type="text" id="aof-label-${c.id}" placeholder="e.g. My website">
+        </div>
+      </div>
+      <button class="action-btn reopen-btn" data-id="${c.id}" data-action="save-opponent">Save opponent</button>
+      <button class="action-btn" data-id="${c.id}" data-action="cancel-add-opponent" style="background:#f0f0f0;color:#333">Cancel</button>
+    </div>`;
+
   return `
     <div class="admin-card status-${esc(c.status)}" data-id="${c.id}">
       <div class="admin-card-top">
@@ -638,6 +665,7 @@ function renderCard(c) {
         ${slotB}
       </div>
       ${editForm}
+      ${addOpponentForm}
       <div class="admin-actions">
         <div class="admin-date">Posted: ${fmt(c.created_at)}${matchedLine}${pendingAcceptance}</div>
         ${actions}
@@ -728,6 +756,42 @@ async function setStatus(id, action) {
       await loadChallenges();
     } catch {
       alert('Save failed. Please try again.');
+    }
+    return;
+  }
+
+  if (action === 'add-opponent') {
+    const form = document.getElementById(`aof-${id}`);
+    if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    return;
+  }
+
+  if (action === 'cancel-add-opponent') {
+    const form = document.getElementById(`aof-${id}`);
+    if (form) form.style.display = 'none';
+    return;
+  }
+
+  if (action === 'save-opponent') {
+    const name  = document.getElementById(`aof-name-${id}`).value.trim();
+    const email = document.getElementById(`aof-email-${id}`).value.trim();
+    const url   = document.getElementById(`aof-url-${id}`).value.trim();
+    const label = document.getElementById(`aof-label-${id}`).value.trim();
+    if (!name || !email) { alert('Name and email are required.'); return; }
+    const links = url ? [{ url, label }] : [];
+    try {
+      const res = await fetch(`/admin/api/challenges/${id}/add-opponent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, links }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed');
+      }
+      await loadChallenges();
+    } catch (err) {
+      alert('Could not add opponent: ' + err.message);
     }
     return;
   }

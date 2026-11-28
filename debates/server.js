@@ -868,6 +868,43 @@ app.post('/admin/api/challenges/:id/confirm-acceptance', requireAdmin, async (re
   }
 });
 
+app.post('/admin/api/challenges/:id/add-opponent', requireAdmin, async (req, res) => {
+  const name  = trimStr(req.body.name,  100);
+  const email = trimStr(req.body.email, 200);
+  const links = parseLinks(Array.isArray(req.body.links) ? req.body.links : []);
+
+  if (!name || !email) return res.status(400).json({ error: 'Name and email are required.' });
+
+  const id = req.params.id;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `UPDATE challenges SET status = 'matched'
+       WHERE id = $1 AND status = 'open'
+         AND challenger_position IS NOT NULL AND challenger_position != ''`,
+      [id]
+    );
+    if (result.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Challenge not available for manual matching.' });
+    }
+    await client.query(`
+      INSERT INTO acceptances (id, challenge_id, acceptor_name, acceptor_email, acceptor_links)
+      VALUES ($1,$2,$3,$4,$5)
+    `, [randomUUID(), id, name, email, JSON.stringify(links)]);
+    await client.query('DELETE FROM pending_acceptances WHERE challenge_id = $1', [id]);
+    await client.query('COMMIT');
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  } finally {
+    client.release();
+  }
+});
+
 app.post('/admin/api/challenges/:id/unmatch', requireAdmin, async (req, res) => {
   const id = req.params.id;
   try {

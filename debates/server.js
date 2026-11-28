@@ -889,47 +889,42 @@ app.post('/admin/api/challenges/:id/acceptor', requireAdmin, async (req, res) =>
   const name  = trimStr(req.body.name,  100) || '';
   const email = trimStr(req.body.email, 200) || '';
   const links = parseLinks(Array.isArray(req.body.links) ? req.body.links : []);
-  try {
-    const result = await pool.query(
-      `UPDATE acceptances SET acceptor_name = $1, acceptor_email = $2, acceptor_links = $3 WHERE challenge_id = $4`,
-      [name, email, JSON.stringify(links), req.params.id]
-    );
-    if (result.rowCount === 0) return res.status(404).json({ error: 'No acceptance found.' });
-    res.json({ success: true });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Server error.' });
-  }
-});
-
-app.post('/admin/api/challenges/:id/add-opponent', requireAdmin, async (req, res) => {
-  const name  = trimStr(req.body.name,  100);
-  const email = trimStr(req.body.email, 200);
-  const links = parseLinks(Array.isArray(req.body.links) ? req.body.links : []);
-
-  if (!name || !email) return res.status(400).json({ error: 'Name and email are required.' });
-
   const id = req.params.id;
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows: cRows } = await client.query(
-      `SELECT challenger_position FROM challenges WHERE id = $1 AND status = 'open'`, [id]
+
+    const { rows: aRows } = await client.query(
+      `SELECT id FROM acceptances WHERE challenge_id = $1`, [id]
     );
-    if (!cRows[0]) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Challenge not available for manual matching.' });
+
+    if (aRows.length > 0) {
+      await client.query(
+        `UPDATE acceptances SET acceptor_name = $1, acceptor_email = $2, acceptor_links = $3 WHERE challenge_id = $4`,
+        [name, email, JSON.stringify(links), id]
+      );
+    } else {
+      if (!name) { await client.query('ROLLBACK'); return res.json({ success: true }); }
+      const { rows: cRows } = await client.query(
+        `SELECT status, challenger_position FROM challenges WHERE id = $1`, [id]
+      );
+      const ch = cRows[0];
+      if (!ch) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Challenge not found.' }); }
+      const bothOpen = !ch.challenger_position;
+      if (ch.status === 'open') {
+        await client.query(
+          `UPDATE challenges SET status = 'matched'${bothOpen ? ", challenger_position = 'B'" : ''} WHERE id = $1`,
+          [id]
+        );
+        await client.query(`DELETE FROM pending_acceptances WHERE challenge_id = $1`, [id]);
+      }
+      await client.query(
+        `INSERT INTO acceptances (id, challenge_id, acceptor_name, acceptor_email, acceptor_links) VALUES ($1,$2,$3,$4,$5)`,
+        [randomUUID(), id, name, email, JSON.stringify(links)]
+      );
     }
-    const bothOpen = !cRows[0].challenger_position;
-    await client.query(
-      `UPDATE challenges SET status = 'matched'${bothOpen ? ", challenger_position = 'B'" : ''} WHERE id = $1`,
-      [id]
-    );
-    await client.query(`
-      INSERT INTO acceptances (id, challenge_id, acceptor_name, acceptor_email, acceptor_links)
-      VALUES ($1,$2,$3,$4,$5)
-    `, [randomUUID(), id, name, email, JSON.stringify(links)]);
-    await client.query('DELETE FROM pending_acceptances WHERE challenge_id = $1', [id]);
+
     await client.query('COMMIT');
     res.json({ success: true });
   } catch (err) {
@@ -940,6 +935,7 @@ app.post('/admin/api/challenges/:id/add-opponent', requireAdmin, async (req, res
     client.release();
   }
 });
+
 
 app.post('/admin/api/challenges/:id/unmatch', requireAdmin, async (req, res) => {
   const id = req.params.id;

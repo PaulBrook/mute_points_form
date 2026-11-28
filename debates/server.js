@@ -913,16 +913,18 @@ app.post('/admin/api/challenges/:id/add-opponent', requireAdmin, async (req, res
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const result = await client.query(
-      `UPDATE challenges SET status = 'matched'
-       WHERE id = $1 AND status = 'open'
-         AND challenger_position IS NOT NULL AND challenger_position != ''`,
-      [id]
+    const { rows: cRows } = await client.query(
+      `SELECT challenger_position FROM challenges WHERE id = $1 AND status = 'open'`, [id]
     );
-    if (result.rowCount === 0) {
+    if (!cRows[0]) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Challenge not available for manual matching.' });
     }
+    const bothOpen = !cRows[0].challenger_position;
+    await client.query(
+      `UPDATE challenges SET status = 'matched'${bothOpen ? ", challenger_position = 'B'" : ''} WHERE id = $1`,
+      [id]
+    );
     await client.query(`
       INSERT INTO acceptances (id, challenge_id, acceptor_name, acceptor_email, acceptor_links)
       VALUES ($1,$2,$3,$4,$5)

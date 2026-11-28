@@ -624,9 +624,9 @@ function readLinks(prefix, id) {
   })).filter(l => l.url);
 }
 
-function renderSlot(posLabel, name, email, links, isVacant, editAction, id) {
+function renderSlot(posLabel, name, email, links, isVacant, editAction, id, btnLabel) {
   const editBtn = editAction
-    ? `<button class="action-btn edit-btn" data-id="${id}" data-action="${editAction}" style="margin-top:10px">Edit</button>`
+    ? `<button class="action-btn edit-btn" data-id="${id}" data-action="${editAction}" style="margin-top:10px">${btnLabel || 'Edit'}</button>`
     : '';
   if (isVacant) {
     return `<div class="admin-slot vacant"><div class="admin-slot-pos">${esc(posLabel)}</div>Seeking opponent${editBtn ? `<div style="margin-top:8px">${editBtn}</div>` : ''}</div>`;
@@ -655,11 +655,19 @@ function renderCard(c) {
   const slotBLinks  = challengerInA ? c.acceptor_links : c.challenger_links;
 
   const canEdit = c.status !== 'deleted';
-  const slotAAction = canEdit ? (challengerInA ? 'edit-challenger' : (c.acceptor_name ? 'edit-opponent' : null)) : null;
-  const slotBAction = canEdit ? (challengerInA ? (c.acceptor_name ? 'edit-opponent' : null) : 'edit-challenger') : null;
+  const bothOpen = !c.challenger_position;
 
-  const slotA = renderSlot(c.position_a, slotAName, slotAEmail, slotALinks, !slotAName, slotAAction, c.id);
-  const slotB = renderSlot(c.position_b, slotBName, slotBEmail, slotBLinks, !slotBName, slotBAction, c.id);
+  let slotAAction, slotBAction, slotALabel, slotBLabel;
+  if (bothOpen) {
+    slotAAction = canEdit ? 'add-opponent' : null;  slotALabel = 'Add person';
+    slotBAction = canEdit ? 'edit-challenger' : null; slotBLabel = 'Edit';
+  } else {
+    slotAAction = canEdit ? (challengerInA ? 'edit-challenger' : (c.acceptor_name ? 'edit-opponent' : null)) : null;
+    slotBAction = canEdit ? (challengerInA ? (c.acceptor_name ? 'edit-opponent' : null) : 'edit-challenger') : null;
+  }
+
+  const slotA = renderSlot(c.position_a, slotAName, slotAEmail, slotALinks, !slotAName, slotAAction, c.id, slotALabel);
+  const slotB = renderSlot(c.position_b, slotBName, slotBEmail, slotBLinks, !slotBName, slotBAction, c.id, slotBLabel);
 
   let actions = '';
   if (c.status === 'pending')  actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Publish</button>`;

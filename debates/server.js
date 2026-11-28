@@ -868,6 +868,23 @@ app.post('/admin/api/challenges/:id/confirm-acceptance', requireAdmin, async (re
   }
 });
 
+app.post('/admin/api/challenges/:id/acceptor', requireAdmin, async (req, res) => {
+  const name  = trimStr(req.body.name,  100) || '';
+  const email = trimStr(req.body.email, 200) || '';
+  const links = parseLinks(Array.isArray(req.body.links) ? req.body.links : []);
+  try {
+    const result = await pool.query(
+      `UPDATE acceptances SET acceptor_name = $1, acceptor_email = $2, acceptor_links = $3 WHERE challenge_id = $4`,
+      [name, email, JSON.stringify(links), req.params.id]
+    );
+    if (result.rowCount === 0) return res.status(404).json({ error: 'No acceptance found.' });
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
 app.post('/admin/api/challenges/:id/add-opponent', requireAdmin, async (req, res) => {
   const name  = trimStr(req.body.name,  100);
   const email = trimStr(req.body.email, 200);

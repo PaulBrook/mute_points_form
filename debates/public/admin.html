@@ -413,6 +413,12 @@
     .ctf-field select:focus { border-color: #4C0000; }
     .ctf-challenger-row { border-top: 1px solid #e8d8d8; padding-top: 12px; margin-top: 4px; }
     .edit-challenger-form { border-top: 1px solid #e8d8d8; padding: 12px 0 4px; margin-top: 8px; display: none; }
+    .link-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-end; }
+    .link-row input { font-family: 'Josefin Sans', sans-serif; font-size: 14px; padding: 8px 12px; border: 1.5px solid #d0b0b0; border-radius: 4px; outline: none; min-width: 0; }
+    .link-row input:focus { border-color: #4C0000; }
+    .link-row input[type="url"] { flex: 2; }
+    .link-row input[type="text"] { flex: 1; }
+    .link-row .action-btn { align-self: flex-end; padding: 6px 10px; flex-shrink: 0; }
     .action-btn.edit-btn { background: #f0f0f0; color: #333; }
     .action-btn.edit-btn:hover { background: #e0e0e0; }
 
@@ -504,13 +510,10 @@
       </div>
     </div>
     <div class="ctf-row ctf-challenger-row" style="border-top:none;padding-top:0;margin-top:-4px">
-      <div class="ctf-field">
-        <label for="ctf-url">Website / link URL <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
-        <input type="url" id="ctf-url" placeholder="https://…">
-      </div>
-      <div class="ctf-field">
-        <label for="ctf-link-label">Link label <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
-        <input type="text" id="ctf-link-label" placeholder="e.g. My website">
+      <div class="ctf-field full" style="gap:4px">
+        <label>Links <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <div id="ctf-links-"></div>
+        <button type="button" id="ctf-add-link-" onclick="addLink('ctf','')" class="action-btn edit-btn" style="margin-top:2px">+ Add link</button>
       </div>
     </div>
     <button class="ctf-submit" id="ctf-submit">Create topic</button>
@@ -559,6 +562,46 @@ function fmt(dateStr) {
   });
 }
 
+function linkRowHtml(prefix, id, url, label) {
+  return `<div class="link-row">` +
+    `<input type="url" class="link-url" value="${esc(url||'')}" placeholder="https://…">` +
+    `<input type="text" class="link-label" value="${esc(label||'')}" placeholder="Label (optional)">` +
+    `<button type="button" onclick="removeLink(this,'${prefix}','${id}')" class="action-btn delete-btn">✕</button>` +
+    `</div>`;
+}
+
+function renderLinkRows(prefix, id, links) {
+  const rows = (links || []).map(l => linkRowHtml(prefix, id, l.url, l.label)).join('');
+  const hidden = (links || []).length >= 3 ? ' style="display:none"' : '';
+  return `<div id="${prefix}-links-${id}">${rows}</div>` +
+    `<button type="button" id="${prefix}-add-link-${id}" onclick="addLink('${prefix}','${id}')" class="action-btn edit-btn" style="margin-bottom:8px${(links||[]).length >= 3 ? ';display:none' : ''}">+ Add link</button>`;
+}
+
+function addLink(prefix, id) {
+  const container = document.getElementById(`${prefix}-links-${id}`);
+  if (!container || container.children.length >= 3) return;
+  container.insertAdjacentHTML('beforeend', linkRowHtml(prefix, id, '', ''));
+  if (container.children.length >= 3) {
+    const btn = document.getElementById(`${prefix}-add-link-${id}`);
+    if (btn) btn.style.display = 'none';
+  }
+}
+
+function removeLink(btn, prefix, id) {
+  btn.closest('.link-row').remove();
+  const addBtn = document.getElementById(`${prefix}-add-link-${id}`);
+  if (addBtn) addBtn.style.display = '';
+}
+
+function readLinks(prefix, id) {
+  const container = document.getElementById(`${prefix}-links-${id}`);
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('.link-row')).map(row => ({
+    url: row.querySelector('.link-url').value.trim(),
+    label: row.querySelector('.link-label').value.trim(),
+  })).filter(l => l.url);
+}
+
 function renderSlot(posLabel, name, email, links, isVacant) {
   if (isVacant) {
     return `<div class="admin-slot vacant"><div class="admin-slot-pos">${esc(posLabel)}</div>Seeking opponent</div>`;
@@ -593,6 +636,7 @@ function renderCard(c) {
   if (c.status === 'closed') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Reopen</button>`;
   if (c.status === 'matched') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="unmatch">Unmatch</button>`;
   if (c.status === 'open' && c.challenger_position) actions += ` <button class="action-btn" data-id="${c.id}" data-action="add-opponent" style="background:#e3f2fd;color:#1565c0">Add opponent</button>`;
+  if (c.acceptor_name) actions += ` <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-opponent">Edit opponent</button>`;
   if (c.status !== 'deleted') actions += ` <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-challenger">Edit challenger</button>`;
   actions += ` <button class="action-btn delete-btn" data-id="${c.id}" data-action="remove">Remove</button>`;
 
@@ -601,7 +645,6 @@ function renderCard(c) {
     : '';
   const matchedLine = c.accepted_at ? `<br>Matched: ${fmt(c.accepted_at)}` : '';
 
-  const firstLink = (c.challenger_links || [])[0];
   const editForm = `
     <div class="edit-challenger-form" id="ecf-${c.id}">
       <div class="ctf-row">
@@ -614,19 +657,27 @@ function renderCard(c) {
           <input type="email" id="ecf-email-${c.id}" value="${esc(c.challenger_email || '')}" placeholder="e.g. alice@example.com">
         </div>
       </div>
-      <div class="ctf-row">
-        <div class="ctf-field">
-          <label>Website / link URL</label>
-          <input type="url" id="ecf-url-${c.id}" value="${esc(firstLink?.url || '')}" placeholder="https://…">
-        </div>
-        <div class="ctf-field">
-          <label>Link label <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
-          <input type="text" id="ecf-label-${c.id}" value="${esc(firstLink?.label || '')}" placeholder="e.g. My website">
-        </div>
-      </div>
+      ${renderLinkRows('ecf', c.id, c.challenger_links)}
       <button class="action-btn reopen-btn" data-id="${c.id}" data-action="save-challenger">Save</button>
       <button class="action-btn" data-id="${c.id}" data-action="cancel-edit" style="background:#f0f0f0;color:#333">Cancel</button>
     </div>`;
+
+  const editOpponentForm = c.acceptor_name ? `
+    <div class="edit-challenger-form" id="eof-${c.id}">
+      <div class="ctf-row">
+        <div class="ctf-field">
+          <label>Name</label>
+          <input type="text" id="eof-name-${c.id}" value="${esc(c.acceptor_name || '')}" placeholder="e.g. Bob Jones">
+        </div>
+        <div class="ctf-field">
+          <label>Email</label>
+          <input type="email" id="eof-email-${c.id}" value="${esc(c.acceptor_email || '')}" placeholder="e.g. bob@example.com">
+        </div>
+      </div>
+      ${renderLinkRows('eof', c.id, c.acceptor_links)}
+      <button class="action-btn reopen-btn" data-id="${c.id}" data-action="save-opponent-edit">Save</button>
+      <button class="action-btn" data-id="${c.id}" data-action="cancel-edit-opponent" style="background:#f0f0f0;color:#333">Cancel</button>
+    </div>` : '';
 
   const addOpponentForm = `
     <div class="edit-challenger-form" id="aof-${c.id}">
@@ -640,16 +691,7 @@ function renderCard(c) {
           <input type="email" id="aof-email-${c.id}" placeholder="e.g. bob@example.com">
         </div>
       </div>
-      <div class="ctf-row">
-        <div class="ctf-field">
-          <label>Website / link URL <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
-          <input type="url" id="aof-url-${c.id}" placeholder="https://…">
-        </div>
-        <div class="ctf-field">
-          <label>Link label <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
-          <input type="text" id="aof-label-${c.id}" placeholder="e.g. My website">
-        </div>
-      </div>
+      ${renderLinkRows('aof', c.id, [])}
       <button class="action-btn reopen-btn" data-id="${c.id}" data-action="save-opponent">Save opponent</button>
       <button class="action-btn" data-id="${c.id}" data-action="cancel-add-opponent" style="background:#f0f0f0;color:#333">Cancel</button>
     </div>`;
@@ -665,6 +707,7 @@ function renderCard(c) {
         ${slotB}
       </div>
       ${editForm}
+      ${editOpponentForm}
       ${addOpponentForm}
       <div class="admin-actions">
         <div class="admin-date">Posted: ${fmt(c.created_at)}${matchedLine}${pendingAcceptance}</div>
@@ -743,9 +786,7 @@ async function setStatus(id, action) {
   if (action === 'save-challenger') {
     const name  = document.getElementById(`ecf-name-${id}`).value.trim();
     const email = document.getElementById(`ecf-email-${id}`).value.trim();
-    const url   = document.getElementById(`ecf-url-${id}`).value.trim();
-    const label = document.getElementById(`ecf-label-${id}`).value.trim();
-    const links = url ? [{ url, label }] : [];
+    const links = readLinks('ecf', id);
     try {
       const res = await fetch(`/admin/api/challenges/${id}/challenger`, {
         method: 'POST',
@@ -772,13 +813,44 @@ async function setStatus(id, action) {
     return;
   }
 
+  if (action === 'edit-opponent') {
+    const form = document.getElementById(`eof-${id}`);
+    if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    return;
+  }
+
+  if (action === 'cancel-edit-opponent') {
+    const form = document.getElementById(`eof-${id}`);
+    if (form) form.style.display = 'none';
+    return;
+  }
+
+  if (action === 'save-opponent-edit') {
+    const name  = document.getElementById(`eof-name-${id}`).value.trim();
+    const email = document.getElementById(`eof-email-${id}`).value.trim();
+    const links = readLinks('eof', id);
+    try {
+      const res = await fetch(`/admin/api/challenges/${id}/acceptor`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, links }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed');
+      }
+      await loadChallenges();
+    } catch (err) {
+      alert('Could not save opponent: ' + err.message);
+    }
+    return;
+  }
+
   if (action === 'save-opponent') {
     const name  = document.getElementById(`aof-name-${id}`).value.trim();
     const email = document.getElementById(`aof-email-${id}`).value.trim();
-    const url   = document.getElementById(`aof-url-${id}`).value.trim();
-    const label = document.getElementById(`aof-label-${id}`).value.trim();
     if (!name || !email) { alert('Name and email are required.'); return; }
-    const links = url ? [{ url, label }] : [];
+    const links = readLinks('aof', id);
     try {
       const res = await fetch(`/admin/api/challenges/${id}/add-opponent`, {
         method: 'POST',
@@ -934,8 +1006,6 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
   const name     = document.getElementById('ctf-name').value.trim();
   const email    = document.getElementById('ctf-email').value.trim();
   const side     = document.getElementById('ctf-side').value;
-  const url      = document.getElementById('ctf-url').value.trim();
-  const linklabel = document.getElementById('ctf-link-label').value.trim();
 
   if (!title || !posA || !posB) {
     alert('Please fill in the debate title and both sides.');
@@ -953,7 +1023,8 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
   const payload = { title, position_a: posA, position_b: posB };
   if (name && email) {
     payload.challenger_name = name; payload.challenger_email = email; payload.challenger_position = side;
-    if (url) payload.challenger_links = [{ url, label: linklabel }];
+    const ctfLinks = readLinks('ctf', '');
+    if (ctfLinks.length) payload.challenger_links = ctfLinks;
   }
 
   try {
@@ -971,9 +1042,9 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
     document.getElementById('ctf-pos-b').value = '';
     document.getElementById('ctf-name').value       = '';
     document.getElementById('ctf-email').value      = '';
-    document.getElementById('ctf-side').value       = 'A';
-    document.getElementById('ctf-url').value        = '';
-    document.getElementById('ctf-link-label').value = '';
+    document.getElementById('ctf-side').value = 'A';
+    document.getElementById('ctf-links-').innerHTML = '';
+    document.getElementById('ctf-add-link-').style.display = '';
     await loadChallenges();
   } catch (err) {
     alert('Could not create topic: ' + err.message);

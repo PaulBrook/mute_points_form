@@ -439,6 +439,22 @@
     .ctf-submit:hover { background: #6B0000; }
     .ctf-submit:disabled { opacity: 0.6; cursor: default; }
 
+    /* ── Scheduling section ── */
+    .scheduling-info {
+      padding: 10px 20px;
+      border-top: 1px solid #f5eaea;
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      flex-wrap: wrap;
+      background: #fdf8f8;
+    }
+    .scheduling-field { display: flex; align-items: baseline; gap: 6px; }
+    .scheduling-label { font-size: 11px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: #999; white-space: nowrap; }
+    .scheduling-val { font-size: 13px; color: #555; }
+    .scheduling-val a { color: #4C0000; text-decoration: none; }
+    .scheduling-val a:hover { text-decoration: underline; }
+
     /* ── Loading / empty ── */
     .admin-info {
       text-align: center;
@@ -560,6 +576,12 @@ function fmt(dateStr) {
     day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit'
   });
+}
+
+function linkOrText(val) {
+  if (!val) return '<em style="color:#ccc">—</em>';
+  if (/^https?:\/\//i.test(val)) return `<a href="${esc(val)}" target="_blank" rel="noopener">${esc(val)} ↗</a>`;
+  return esc(val);
 }
 
 function linkRowHtml(prefix, id, url, label) {
@@ -715,6 +737,26 @@ function renderCard(c) {
       ${editForm}
       ${editOpponentForm}
       ${addOpponentForm}
+      ${c.status === 'matched' ? `
+      <div class="scheduling-info">
+        <div class="scheduling-field"><span class="scheduling-label">Invite</span><span class="scheduling-val">${linkOrText(c.scheduling_invite)}</span></div>
+        <div class="scheduling-field"><span class="scheduling-label">Result</span><span class="scheduling-val">${linkOrText(c.scheduling_result)}</span></div>
+        <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-scheduling" style="font-size:10px;margin-left:auto">Edit scheduling</button>
+      </div>
+      <div class="edit-challenger-form" id="sched-${c.id}">
+        <div class="ctf-row">
+          <div class="ctf-field">
+            <label>Scheduling invite URL <span style="font-weight:400;text-transform:none;letter-spacing:0">(e.g. Doodle link)</span></label>
+            <input type="text" id="sched-invite-${c.id}" value="${esc(c.scheduling_invite || '')}" placeholder="https://doodle.com/…">
+          </div>
+          <div class="ctf-field">
+            <label>Result <span style="font-weight:400;text-transform:none;letter-spacing:0">(agreed time, link, or notes)</span></label>
+            <input type="text" id="sched-result-${c.id}" value="${esc(c.scheduling_result || '')}" placeholder="e.g. Tue 3 Feb, 7pm">
+          </div>
+        </div>
+        <button class="action-btn reopen-btn" data-id="${c.id}" data-action="save-scheduling">Save</button>
+        <button class="action-btn" data-id="${c.id}" data-action="cancel-scheduling" style="background:#f0f0f0;color:#333">Cancel</button>
+      </div>` : ''}
       <div class="admin-actions">
         <div class="admin-date">Posted: ${fmt(c.created_at)}${matchedLine}${pendingAcceptance}</div>
         ${actions}
@@ -870,6 +912,35 @@ async function setStatus(id, action) {
       await loadChallenges();
     } catch (err) {
       alert('Could not add opponent: ' + err.message);
+    }
+    return;
+  }
+
+  if (action === 'edit-scheduling') {
+    const form = document.getElementById(`sched-${id}`);
+    if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    return;
+  }
+
+  if (action === 'cancel-scheduling') {
+    const form = document.getElementById(`sched-${id}`);
+    if (form) form.style.display = 'none';
+    return;
+  }
+
+  if (action === 'save-scheduling') {
+    const invite = document.getElementById(`sched-invite-${id}`).value.trim();
+    const result = document.getElementById(`sched-result-${id}`).value.trim();
+    try {
+      const res = await fetch(`/admin/api/challenges/${id}/scheduling`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invite, result }),
+      });
+      if (!res.ok) throw new Error('Failed');
+      await loadChallenges();
+    } catch {
+      alert('Could not save scheduling info. Please try again.');
     }
     return;
   }

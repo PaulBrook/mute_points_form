@@ -64,6 +64,8 @@ async function initSchema() {
 
     ALTER TABLE pending_acceptances ADD COLUMN IF NOT EXISTS acceptor_position TEXT;
     ALTER TABLE challenges ALTER COLUMN challenger_position DROP NOT NULL;
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS scheduling_invite TEXT DEFAULT '';
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS scheduling_result TEXT DEFAULT '';
 
     CREATE TABLE IF NOT EXISTS verified_debaters (
       email        TEXT PRIMARY KEY,
@@ -861,6 +863,21 @@ app.post('/admin/api/challenges/:id/confirm-acceptance', requireAdmin, async (re
     }
 
     if (raceCondition) return res.status(409).json({ error: 'Race condition — challenge already matched.' });
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.post('/admin/api/challenges/:id/scheduling', requireAdmin, async (req, res) => {
+  const invite = trimStr(req.body.invite || '', 500);
+  const result = trimStr(req.body.result || '', 500);
+  try {
+    await pool.query(
+      `UPDATE challenges SET scheduling_invite = $1, scheduling_result = $2 WHERE id = $3`,
+      [invite, result, req.params.id]
+    );
     res.json({ success: true });
   } catch (err) {
     console.error(err);

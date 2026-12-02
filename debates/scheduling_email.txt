@@ -5,13 +5,13 @@ Hi <first name>,
 
 Good news! We’ve found you a match for the debate "<debate title>"!
 
-Your opponent will be <opponent's name>. You can find out a little more about them using the following links:
+Your opponent will be <opponent's full name>. You can find out a little more about them using the following links:
 
 <opponent's links>
 
-<opponent's name> will be arguing <opponent's position>, while you will be arguing <recipient's position>.
+<opponent's first name> will be arguing <opponent's position>, while you will be arguing <recipient's position>.
 
-Could you please indicate your availability over the next few weeks using the link below? If none of the dates work for you, no worries - we can arrange another time. The whole session should take less than an hour.
+In order to schedule the debate, could you please indicate your availability over the next few weeks using the link below? If none of the dates work for you, no worries - we can arrange another time. The whole thing happens online and should take less than an hour.
 
 <scheduling link>
 

@@ -1105,10 +1105,14 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
     ? links.map(l => l.label ? `${l.label}: ${l.url}` : l.url).join('\n')
     : null;
 
+  const opponentFirstName = (opponentName || '').split(' ')[0];
+
   // ── Plain text ──
   let body = schedulingEmailTemplate.body
     .replaceAll('<first name>', firstName)
     .replaceAll('<debate title>', debateTitle)
+    .replaceAll("<opponent's full name>", opponentName)
+    .replaceAll("<opponent's first name>", opponentFirstName)
     .replaceAll("<opponent's name>", opponentName)
     .replaceAll("<opponent's position>", opponentPosition)
     .replaceAll("<recipient's position>", recipientPosition)
@@ -1133,6 +1137,8 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
   let htmlBody = schedulingEmailTemplate.body
     .replaceAll('<first name>', esc(firstName))
     .replaceAll('<debate title>', b(debateTitle))
+    .replaceAll("<opponent's full name>", b(opponentName))
+    .replaceAll("<opponent's first name>", b(opponentFirstName))
     .replaceAll("<opponent's name>", b(opponentName))
     .replaceAll("<opponent's position>", b(opponentPosition))
     .replaceAll("<recipient's position>", b(recipientPosition))

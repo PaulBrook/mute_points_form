@@ -421,6 +421,8 @@
     .link-row .action-btn { align-self: flex-end; padding: 6px 10px; flex-shrink: 0; }
     .action-btn.edit-btn { background: #f0f0f0; color: #333; }
     .action-btn.edit-btn:hover { background: #e0e0e0; }
+    .action-btn.schedule-btn { background: #e8eaf6; color: #283593; }
+    .action-btn.schedule-btn:hover { background: #c5cae9; }
 
     .ctf-submit {
       font-family: 'Josefin Sans', sans-serif;
@@ -728,7 +730,10 @@ function renderCard(c) {
       <div class="scheduling-info">
         <div class="scheduling-field"><span class="scheduling-label">Invite</span><span class="scheduling-val">${linkOrText(c.scheduling_invite)}</span></div>
         <div class="scheduling-field"><span class="scheduling-label">Result</span><span class="scheduling-val">${linkOrText(c.scheduling_result)}</span></div>
-        <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-scheduling" style="font-size:10px;margin-left:auto">Edit scheduling</button>
+        <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-shrink:0">
+          <button class="action-btn schedule-btn" data-id="${c.id}" data-action="initiate-scheduling" style="font-size:10px">Initiate Scheduling</button>
+          <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-scheduling" style="font-size:10px">Edit scheduling</button>
+        </div>
       </div>
       <div class="edit-challenger-form" id="sched-${c.id}">
         <div class="ctf-row">
@@ -869,6 +874,11 @@ async function setStatus(id, action) {
     return;
   }
 
+  if (action === 'initiate-scheduling') {
+    initiateScheduling(id);
+    return;
+  }
+
   if (action === 'edit-scheduling') {
     const form = document.getElementById(`sched-${id}`);
     if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
@@ -933,6 +943,78 @@ async function setStatus(id, action) {
   } catch {
     alert('Action failed. Please try again.');
   }
+}
+
+// ── Initiate Scheduling ─────────────────────────────────────────
+
+function initiateScheduling(id) {
+  const challenge = allChallenges.find(c => c.id === id);
+  if (!challenge) return;
+
+  const today = new Date();
+  const toDateStr = d => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dy = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${dy}`;
+  };
+
+  const startDate = new Date(today);
+  startDate.setDate(today.getDate() + 7);
+  const endDate = new Date(today);
+  endDate.setDate(today.getDate() + 21);
+
+  const params = new URLSearchParams({
+    event_name: challenge.title,
+    start_date: toDateStr(startDate),
+    end_date: toDateStr(endDate),
+    time_window: 'all day',
+    source: 'mute_points',
+    challenge_id: id,
+  });
+
+  const popup = window.open(
+    `https://www.schedulegend.com/?${params}`,
+    'schedulegend_popup',
+    'width=1050,height=800,scrollbars=yes,resizable=yes'
+  );
+
+  if (!popup) {
+    alert('Pop-up was blocked. Please allow pop-ups for this page and try again.');
+    return;
+  }
+
+  function handleMessage(event) {
+    if (event.origin !== 'https://www.schedulegend.com') return;
+    const data = event.data || {};
+    if (data.type !== 'schedulegend_poll_created') return;
+    if (data.challenge_id && data.challenge_id !== id) return;
+
+    window.removeEventListener('message', handleMessage);
+    try { popup.close(); } catch (_) {}
+
+    const invite = data.invite_url || '';
+    const result = data.result_url || '';
+
+    // Open the scheduling edit form and fill in the links
+    const schedForm = document.getElementById(`sched-${id}`);
+    if (schedForm) {
+      schedForm.style.display = 'block';
+      document.getElementById(`sched-invite-${id}`).value = invite;
+      document.getElementById(`sched-result-${id}`).value = result;
+    }
+
+    // Auto-save
+    fetch(`/admin/api/challenges/${id}/scheduling`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invite, result }),
+    })
+      .then(r => { if (r.ok) return loadChallenges(); throw new Error(); })
+      .catch(() => alert('Links received but auto-save failed — please click Save manually.'));
+  }
+
+  window.addEventListener('message', handleMessage);
 }
 
 // ── Verified debaters ──────────────────────────────────────────

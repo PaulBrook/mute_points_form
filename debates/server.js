@@ -879,6 +879,57 @@ app.post('/admin/api/challenges/:id/confirm-acceptance', requireAdmin, async (re
   }
 });
 
+app.post('/admin/api/challenges/:id/initiate-scheduling', requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  try {
+    const { rows } = await pool.query(`SELECT title FROM challenges WHERE id = $1`, [id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Challenge not found.' });
+
+    const today = new Date();
+    const startDate = new Date(today); startDate.setDate(today.getDate() + 7);
+    const endDate   = new Date(today); endDate.setDate(today.getDate() + 21);
+    const fmtDate = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const SGEND = 'https://www.schedulegend.com';
+
+    const schedRes = await fetch(`${SGEND}/schedule`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date_range: `${fmtDate(startDate)} to ${fmtDate(endDate)}`,
+        time_window: 'all day',
+        exclusions: '',
+        timezone: 'Europe/London',
+        lenient: true,
+      }),
+    });
+    if (!schedRes.ok) {
+      const err = await schedRes.json().catch(() => ({}));
+      return res.status(502).json({ error: 'Schedulegend error: ' + (err.detail || schedRes.status) });
+    }
+    const { share_code, view_code } = await schedRes.json();
+
+    // Set the debate title on the poll (non-critical)
+    await fetch(`${SGEND}/api/events/title/${encodeURIComponent(view_code)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: rows[0].title }),
+    }).catch(() => {});
+
+    const invite = `${SGEND}/invite/${share_code}`;
+    const result = `${SGEND}/results/${view_code}`;
+
+    await pool.query(
+      `UPDATE challenges SET scheduling_invite = $1, scheduling_result = $2 WHERE id = $3`,
+      [invite, result, id]
+    );
+    res.json({ success: true, invite, result });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
 app.post('/admin/api/challenges/:id/scheduling', requireAdmin, async (req, res) => {
   const invite = trimStr(req.body.invite || '', 500);
   const result = trimStr(req.body.result || '', 500);

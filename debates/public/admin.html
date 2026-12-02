@@ -947,74 +947,20 @@ async function setStatus(id, action) {
 
 // ── Initiate Scheduling ─────────────────────────────────────────
 
-function initiateScheduling(id) {
-  const challenge = allChallenges.find(c => c.id === id);
-  if (!challenge) return;
-
-  const today = new Date();
-  const toDateStr = d => {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const dy = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${dy}`;
-  };
-
-  const startDate = new Date(today);
-  startDate.setDate(today.getDate() + 7);
-  const endDate = new Date(today);
-  endDate.setDate(today.getDate() + 21);
-
-  const params = new URLSearchParams({
-    event_name: challenge.title,
-    start_date: toDateStr(startDate),
-    end_date: toDateStr(endDate),
-    time_window: 'all day',
-    source: 'mute_points',
-    challenge_id: id,
-  });
-
-  const popup = window.open(
-    `https://www.schedulegend.com/?${params}`,
-    'schedulegend_popup',
-    'width=1050,height=800,scrollbars=yes,resizable=yes'
-  );
-
-  if (!popup) {
-    alert('Pop-up was blocked. Please allow pop-ups for this page and try again.');
-    return;
-  }
-
-  function handleMessage(event) {
-    if (event.origin !== 'https://www.schedulegend.com') return;
-    const data = event.data || {};
-    if (data.type !== 'schedulegend_poll_created') return;
-    if (data.challenge_id && data.challenge_id !== id) return;
-
-    window.removeEventListener('message', handleMessage);
-    try { popup.close(); } catch (_) {}
-
-    const invite = data.invite_url || '';
-    const result = data.result_url || '';
-
-    // Open the scheduling edit form and fill in the links
-    const schedForm = document.getElementById(`sched-${id}`);
-    if (schedForm) {
-      schedForm.style.display = 'block';
-      document.getElementById(`sched-invite-${id}`).value = invite;
-      document.getElementById(`sched-result-${id}`).value = result;
+async function initiateScheduling(id) {
+  const btn = document.querySelector(`[data-id="${id}"][data-action="initiate-scheduling"]`);
+  if (btn) { btn.disabled = true; btn.textContent = 'Creating…'; }
+  try {
+    const res = await fetch(`/admin/api/challenges/${id}/initiate-scheduling`, { method: 'POST' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Failed');
     }
-
-    // Auto-save
-    fetch(`/admin/api/challenges/${id}/scheduling`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ invite, result }),
-    })
-      .then(r => { if (r.ok) return loadChallenges(); throw new Error(); })
-      .catch(() => alert('Links received but auto-save failed — please click Save manually.'));
+    await loadChallenges();
+  } catch (err) {
+    alert('Could not create scheduling poll: ' + err.message);
+    if (btn) { btn.disabled = false; btn.textContent = 'Initiate Scheduling'; }
   }
-
-  window.addEventListener('message', handleMessage);
 }
 
 // ── Verified debaters ──────────────────────────────────────────

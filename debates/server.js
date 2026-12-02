@@ -810,6 +810,18 @@ app.post('/admin/api/challenges/:id/challenger', requireAdmin, async (req, res) 
   }
 });
 
+app.post('/admin/api/challenges/:id/title', requireAdmin, async (req, res) => {
+  const title = trimStr(req.body.title, 200);
+  if (!title) return res.status(400).json({ error: 'Title is required.' });
+  try {
+    await pool.query(`UPDATE challenges SET title = $1 WHERE id = $2`, [title, req.params.id]);
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
 app.post('/admin/api/challenges/:id/status', requireAdmin, async (req, res) => {
   const { status } = req.body;
   if (!['open', 'closed'].includes(status)) {

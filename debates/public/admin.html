@@ -150,6 +150,17 @@
       line-height: 1.35;
       flex: 1;
     }
+    .edit-title-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      color: #aaa;
+      padding: 0 0 0 6px;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .edit-title-btn:hover { color: #555; }
 
     .status-badge {
       flex-shrink: 0;
@@ -735,7 +746,17 @@ function renderCard(c) {
   return `
     <div class="admin-card status-${esc(c.status)}" data-id="${c.id}">
       <div class="admin-card-top">
-        <div class="admin-card-title">${esc(c.title)}</div>
+        <div class="admin-card-title" id="title-display-${c.id}">
+          ${esc(c.title)}
+          <button class="edit-title-btn" data-id="${c.id}" data-action="edit-title" title="Edit title">✎</button>
+        </div>
+        <div class="edit-title-form" id="title-form-${c.id}" style="display:none;flex:1">
+          <input type="text" id="title-input-${c.id}" value="${esc(c.title)}" style="width:100%;font-size:14px;padding:4px 6px;box-sizing:border-box">
+          <div style="margin-top:6px;display:flex;gap:6px">
+            <button class="action-btn reopen-btn" data-id="${c.id}" data-action="save-title" style="font-size:11px;padding:4px 10px">Save</button>
+            <button class="action-btn" data-id="${c.id}" data-action="cancel-title" style="font-size:11px;padding:4px 10px;background:#f0f0f0;color:#333">Cancel</button>
+          </div>
+        </div>
         <span class="status-badge ${esc(c.status)}">${esc(c.status)}</span>
       </div>
       <div class="admin-participants">
@@ -833,6 +854,36 @@ async function setStatus(id, action) {
   if (action === 'edit-challenger') {
     const form = document.getElementById(`ecf-${id}`);
     if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    return;
+  }
+
+  if (action === 'edit-title') {
+    document.getElementById(`title-display-${id}`).style.display = 'none';
+    document.getElementById(`title-form-${id}`).style.display = 'block';
+    document.getElementById(`title-input-${id}`).focus();
+    return;
+  }
+
+  if (action === 'cancel-title') {
+    document.getElementById(`title-display-${id}`).style.display = '';
+    document.getElementById(`title-form-${id}`).style.display = 'none';
+    return;
+  }
+
+  if (action === 'save-title') {
+    const title = document.getElementById(`title-input-${id}`).value.trim();
+    if (!title) return;
+    try {
+      const res = await fetch(`/admin/api/challenges/${id}/title`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      });
+      if (!res.ok) throw new Error('Failed');
+      await loadChallenges();
+    } catch {
+      alert('Save failed. Please try again.');
+    }
     return;
   }
 

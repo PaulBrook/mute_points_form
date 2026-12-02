@@ -1131,7 +1131,7 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
     : null;
 
   let htmlBody = schedulingEmailTemplate.body
-    .replaceAll('<first name>', b(firstName))
+    .replaceAll('<first name>', esc(firstName))
     .replaceAll('<debate title>', b(debateTitle))
     .replaceAll("<opponent's name>", b(opponentName))
     .replaceAll("<opponent's position>", b(opponentPosition))
@@ -1147,13 +1147,13 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
     );
   }
 
-  // Convert plain-text line breaks to HTML paragraphs
+  // Convert plain-text line breaks to paragraphs, no wrapper styling
   const htmlContent = htmlBody
     .split(/\n\n+/)
     .map(para => `<p>${para.trim().replace(/\n/g, '<br>')}</p>`)
     .join('\n');
 
-  const html = `<!DOCTYPE html><html><body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#333;line-height:1.6">${htmlContent}</body></html>`;
+  const html = `<!DOCTYPE html><html><body>${htmlContent}</body></html>`;
 
   return { subject: schedulingEmailTemplate.subject, body, html };
 }

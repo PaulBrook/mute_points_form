@@ -5,6 +5,7 @@ const nodemailer = require('nodemailer');
 const { rateLimit } = require('express-rate-limit');
 const { randomUUID } = require('crypto');
 const path = require('path');
+const fs = require('fs');
 
 const app            = express();
 const PORT           = process.env.PORT || 3000;
@@ -1076,6 +1077,100 @@ app.delete('/admin/api/verified-debaters/:email', requireAdmin, async (req, res)
 });
 
 // ── Admin page ────────────────────────────────────────────────────────────────
+
+// ── Scheduling email template ─────────────────────────────────────────────────
+
+let schedulingEmailTemplate = null;
+try {
+  const raw = fs.readFileSync(path.join(__dirname, 'scheduling_email.txt'), 'utf8');
+  const firstNewline = raw.indexOf('\n');
+  schedulingEmailTemplate = {
+    subject: raw.slice(0, firstNewline).replace(/^Subject:\s*/i, '').trim(),
+    body: raw.slice(firstNewline + 1).replace(/^\n+/, ''),
+  };
+} catch (err) {
+  console.warn('Could not load scheduling_email.txt:', err.message);
+}
+
+function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLinks, opponentPosition, recipientPosition, schedulingLink }) {
+  if (!schedulingEmailTemplate) return null;
+  const links = (opponentLinks || []).filter(l => l.url);
+  const linksText = links.length
+    ? links.map(l => l.label ? `${l.label}: ${l.url}` : l.url).join('\n')
+    : null;
+
+  let body = schedulingEmailTemplate.body
+    .replaceAll('<first name>', firstName)
+    .replaceAll('<debate title>', debateTitle)
+    .replaceAll("<opponent's name>", opponentName)
+    .replaceAll("<opponent's position>", opponentPosition)
+    .replaceAll("<recipient's position>", recipientPosition)
+    .replaceAll('<scheduling link>', schedulingLink);
+
+  if (linksText) {
+    body = body.replaceAll("<opponent's links>", linksText);
+  } else {
+    body = body.replace(
+      /You can find out a little more about them using the following links:\r?\n\r?\n<opponent's links>\r?\n/,
+      ''
+    );
+  }
+
+  return { subject: schedulingEmailTemplate.subject, body };
+}
+
+app.post('/admin/api/challenges/:id/send-scheduling-emails', requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  try {
+    const { rows } = await pool.query(`
+      SELECT c.title, c.position_a, c.position_b, c.challenger_position,
+             c.challenger_name, c.challenger_email, c.challenger_links,
+             c.scheduling_invite,
+             a.acceptor_name, a.acceptor_email, a.acceptor_links
+      FROM challenges c
+      LEFT JOIN acceptances a ON a.challenge_id = c.id
+      WHERE c.id = $1 AND c.status = 'matched'
+    `, [id]);
+
+    const ch = rows[0];
+    if (!ch) return res.status(404).json({ error: 'Matched challenge not found.' });
+    if (!ch.scheduling_invite) return res.status(400).json({ error: 'No scheduling invite link set.' });
+    if (!schedulingEmailTemplate) return res.status(500).json({ error: 'Email template not loaded.' });
+
+    const challengerPos = ch.challenger_position === 'A' ? ch.position_a : ch.position_b;
+    const acceptorPos   = ch.challenger_position === 'A' ? ch.position_b : ch.position_a;
+
+    const challengerEmail = buildSchedulingEmail({
+      firstName:        (ch.challenger_name || '').split(' ')[0],
+      debateTitle:      ch.title,
+      opponentName:     ch.acceptor_name,
+      opponentLinks:    normalizeLinks(ch.acceptor_links),
+      opponentPosition: acceptorPos,
+      recipientPosition: challengerPos,
+      schedulingLink:   ch.scheduling_invite,
+    });
+
+    const acceptorEmail = buildSchedulingEmail({
+      firstName:        (ch.acceptor_name || '').split(' ')[0],
+      debateTitle:      ch.title,
+      opponentName:     ch.challenger_name,
+      opponentLinks:    normalizeLinks(ch.challenger_links),
+      opponentPosition: challengerPos,
+      recipientPosition: acceptorPos,
+      schedulingLink:   ch.scheduling_invite,
+    });
+
+    await Promise.all([
+      sendMail(ch.challenger_email, challengerEmail.subject, challengerEmail.body),
+      sendMail(ch.acceptor_email,   acceptorEmail.subject,   acceptorEmail.body),
+    ]);
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
 
 app.get('/admin/logout', (req, res) => {
   const cookieHeader = req.headers.cookie || '';

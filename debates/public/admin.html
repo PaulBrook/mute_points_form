@@ -423,6 +423,8 @@
     .action-btn.edit-btn:hover { background: #e0e0e0; }
     .action-btn.schedule-btn { background: #e8eaf6; color: #283593; }
     .action-btn.schedule-btn:hover { background: #c5cae9; }
+    .action-btn.email-btn { background: #e8f5e9; color: #1f7a45; }
+    .action-btn.email-btn:hover { background: #c8e6c9; }
 
     .ctf-submit {
       font-family: 'Josefin Sans', sans-serif;
@@ -732,6 +734,7 @@ function renderCard(c) {
         <div class="scheduling-field"><span class="scheduling-label">Result</span><span class="scheduling-val">${linkOrText(c.scheduling_result)}</span></div>
         <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-shrink:0">
           <button class="action-btn schedule-btn" data-id="${c.id}" data-action="initiate-scheduling" style="font-size:10px">Initiate Scheduling</button>
+          ${c.scheduling_invite ? `<button class="action-btn email-btn" data-id="${c.id}" data-action="send-scheduling-emails" style="font-size:10px">Send Scheduling Emails</button>` : ''}
           <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-scheduling" style="font-size:10px">Edit scheduling</button>
         </div>
       </div>
@@ -879,6 +882,11 @@ async function setStatus(id, action) {
     return;
   }
 
+  if (action === 'send-scheduling-emails') {
+    sendSchedulingEmails(id);
+    return;
+  }
+
   if (action === 'edit-scheduling') {
     const form = document.getElementById(`sched-${id}`);
     if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
@@ -960,6 +968,25 @@ async function initiateScheduling(id) {
   } catch (err) {
     alert('Could not create scheduling poll: ' + err.message);
     if (btn) { btn.disabled = false; btn.textContent = 'Initiate Scheduling'; }
+  }
+}
+
+// ── Send Scheduling Emails ──────────────────────────────────────
+
+async function sendSchedulingEmails(id) {
+  if (!confirm('Send scheduling emails to both debaters?')) return;
+  const btn = document.querySelector(`[data-id="${id}"][data-action="send-scheduling-emails"]`);
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  try {
+    const res = await fetch(`/admin/api/challenges/${id}/send-scheduling-emails`, { method: 'POST' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Failed');
+    }
+    alert('Emails sent to both debaters.');
+  } catch (err) {
+    alert('Could not send emails: ' + err.message);
+    if (btn) { btn.disabled = false; btn.textContent = 'Send Scheduling Emails'; }
   }
 }
 

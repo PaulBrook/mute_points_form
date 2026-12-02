@@ -323,15 +323,17 @@ app.post('/api/challenges', submitLimit, async (req, res) => {
   const posA   = trimStr(b.position_a, 100);
   const posB   = trimStr(b.position_b, 100);
   const defPos = b.challenger_position === 'A' || b.challenger_position === 'B' ? b.challenger_position : null;
-  const name   = trimStr(b.name, 100);
+  const firstName = trimStr(b.first_name || b.name, 100);
+  const lastName  = trimStr(b.last_name, 100);
+  const name = firstName + (lastName ? ' ' + lastName : '');
   const email  = parseEmail(b.email);
   const links  = parseLinks(b.links);
 
-  if (!title)  return res.status(400).json({ error: 'Debate title is required.' });
-  if (!posA)   return res.status(400).json({ error: 'Position A is required.' });
-  if (!posB)   return res.status(400).json({ error: 'Position B is required.' });
-  if (!defPos) return res.status(400).json({ error: 'Please select which position you will defend.' });
-  if (!name)   return res.status(400).json({ error: 'Your name is required.' });
+  if (!title)     return res.status(400).json({ error: 'Debate title is required.' });
+  if (!posA)      return res.status(400).json({ error: 'Position A is required.' });
+  if (!posB)      return res.status(400).json({ error: 'Position B is required.' });
+  if (!defPos)    return res.status(400).json({ error: 'Please select which position you will defend.' });
+  if (!firstName) return res.status(400).json({ error: 'Your first name is required.' });
   if (!email)  return res.status(400).json({ error: 'A valid email address is required.' });
 
   const id    = randomUUID();
@@ -391,13 +393,15 @@ app.post('/api/challenges/:id/accept', submitLimit, async (req, res) => {
       });
     }
 
-    const name     = trimStr(b.name, 100);
+    const firstName = trimStr(b.first_name || b.name, 100);
+    const lastName  = trimStr(b.last_name, 100);
+    const name     = firstName + (lastName ? ' ' + lastName : '');
     const email    = parseEmail(b.email);
     const links    = parseLinks(b.links);
     const position = trimStr(b.position, 100) || null;
 
-    if (!name)  return res.status(400).json({ error: 'Your name is required.' });
-    if (!email) return res.status(400).json({ error: 'A valid email address is required.' });
+    if (!firstName) return res.status(400).json({ error: 'Your first name is required.' });
+    if (!email)     return res.status(400).json({ error: 'A valid email address is required.' });
 
     const pendingId = randomUUID();
     const token     = randomUUID();

@@ -905,10 +905,15 @@
           <!-- Your details -->
           <div class="modal-section-label">Your details</div>
 
-          <div class="field" id="cf-name-field">
-            <label class="field-label" for="cf-name">Your name *</label>
-            <input type="text" id="cf-name" name="name" autocomplete="name" placeholder="As you'd like it displayed publicly">
-            <span class="field-error">Please enter your name.</span>
+          <div class="field" id="cf-first-name-field">
+            <label class="field-label" for="cf-first-name">First name *</label>
+            <input type="text" id="cf-first-name" name="first_name" autocomplete="given-name" placeholder="e.g. John">
+            <span class="field-error">Please enter your first name.</span>
+          </div>
+
+          <div class="field" id="cf-last-name-field">
+            <label class="field-label" for="cf-last-name">Last name <span style="font-weight:300;text-transform:none;letter-spacing:0">(optional)</span></label>
+            <input type="text" id="cf-last-name" name="last_name" autocomplete="family-name" placeholder="e.g. Smith">
           </div>
 
           <div class="field" id="cf-email-field">
@@ -979,10 +984,15 @@
 
           <div class="modal-section-label">Your details</div>
 
-          <div class="field" id="af-name-field">
-            <label class="field-label" for="af-name">Your name *</label>
-            <input type="text" id="af-name" name="name" autocomplete="name" placeholder="As you'd like it displayed publicly">
-            <span class="field-error">Please enter your name.</span>
+          <div class="field" id="af-first-name-field">
+            <label class="field-label" for="af-first-name">First name *</label>
+            <input type="text" id="af-first-name" name="first_name" autocomplete="given-name" placeholder="e.g. John">
+            <span class="field-error">Please enter your first name.</span>
+          </div>
+
+          <div class="field" id="af-last-name-field">
+            <label class="field-label" for="af-last-name">Last name <span style="font-weight:300;text-transform:none;letter-spacing:0">(optional)</span></label>
+            <input type="text" id="af-last-name" name="last_name" autocomplete="family-name" placeholder="e.g. Smith">
           </div>
 
           <div class="field" id="af-email-field">
@@ -1357,7 +1367,7 @@ function validEmail(str) {
 
 // ── Create form ───────────────────────────────────────────────────────────────
 
-['cf-title', 'cf-posa', 'cf-posb', 'cf-name', 'cf-email'].forEach(id => {
+['cf-title', 'cf-posa', 'cf-posb', 'cf-first-name', 'cf-email'].forEach(id => {
   document.getElementById(id).addEventListener('input', () => clearFieldError(`${id}-field`));
 });
 
@@ -1367,17 +1377,18 @@ document.getElementById('create-form').addEventListener('submit', async e => {
   const posA   = document.getElementById('cf-posa').value.trim();
   const posB   = document.getElementById('cf-posb').value.trim();
   const defPos = document.querySelector('input[name="challenger_position"]:checked')?.value;
-  const name   = document.getElementById('cf-name').value.trim();
+  const firstName = document.getElementById('cf-first-name').value.trim();
+  const lastName  = document.getElementById('cf-last-name').value.trim();
   const email  = document.getElementById('cf-email').value.trim();
   const hp     = document.querySelector('#create-form input[name="_hp"]').value;
 
   let valid = true;
-  setFieldError('cf-title-field',  !title);       if (!title)              valid = false;
-  setFieldError('cf-posa-field',   !posA);         if (!posA)               valid = false;
-  setFieldError('cf-posb-field',   !posB);         if (!posB)               valid = false;
-  setFieldError('cf-defpos-field', !defPos);       if (!defPos)             valid = false;
-  setFieldError('cf-name-field',   !name);         if (!name)               valid = false;
-  setFieldError('cf-email-field',  !validEmail(email)); if (!validEmail(email)) valid = false;
+  setFieldError('cf-title-field',      !title);          if (!title)              valid = false;
+  setFieldError('cf-posa-field',       !posA);            if (!posA)               valid = false;
+  setFieldError('cf-posb-field',       !posB);            if (!posB)               valid = false;
+  setFieldError('cf-defpos-field',     !defPos);          if (!defPos)             valid = false;
+  setFieldError('cf-first-name-field', !firstName);       if (!firstName)          valid = false;
+  setFieldError('cf-email-field',      !validEmail(email)); if (!validEmail(email)) valid = false;
   if (!valid) return;
 
   const submitBtn = document.getElementById('cf-submit');
@@ -1392,7 +1403,8 @@ document.getElementById('create-form').addEventListener('submit', async e => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         title, position_a: posA, position_b: posB,
-        challenger_position: defPos, name, email,
+        challenger_position: defPos,
+        first_name: firstName, last_name: lastName, email,
         links: collectLinks('cf'),
         _hp: hp,
       }),
@@ -1415,20 +1427,21 @@ document.getElementById('create-form').addEventListener('submit', async e => {
 
 // ── Accept form ───────────────────────────────────────────────────────────────
 
-['af-name', 'af-email'].forEach(id => {
+['af-first-name', 'af-email'].forEach(id => {
   document.getElementById(id).addEventListener('input', () => clearFieldError(`${id}-field`));
 });
 
 document.getElementById('accept-form').addEventListener('submit', async e => {
   e.preventDefault();
   const challengeId = document.getElementById('accept-challenge-id').value;
-  const name  = document.getElementById('af-name').value.trim();
+  const firstName = document.getElementById('af-first-name').value.trim();
+  const lastName  = document.getElementById('af-last-name').value.trim();
   const email = document.getElementById('af-email').value.trim();
   const hp    = document.querySelector('#accept-form input[name="_hp"]').value;
 
   let valid = true;
-  setFieldError('af-name-field',  !name);           if (!name)              valid = false;
-  setFieldError('af-email-field', !validEmail(email)); if (!validEmail(email)) valid = false;
+  setFieldError('af-first-name-field', !firstName);        if (!firstName)         valid = false;
+  setFieldError('af-email-field',      !validEmail(email)); if (!validEmail(email)) valid = false;
   if (!valid) return;
 
   const submitBtn = document.getElementById('af-submit');
@@ -1441,7 +1454,7 @@ document.getElementById('accept-form').addEventListener('submit', async e => {
     const res = await fetch(`/api/challenges/${challengeId}/accept`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, links: collectLinks('af'), position: document.getElementById('accept-position').value, _hp: hp }),
+      body: JSON.stringify({ first_name: firstName, last_name: lastName, email, links: collectLinks('af'), position: document.getElementById('accept-position').value, _hp: hp }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Server error');
@@ -1535,7 +1548,7 @@ document.getElementById('open-create-btn').addEventListener('click', () => {
   document.getElementById('cf-error').classList.remove('visible');
   document.getElementById('create-form-wrap').style.display = '';
   document.getElementById('create-success').classList.remove('visible');
-  ['cf-title-field','cf-posa-field','cf-posb-field','cf-defpos-field','cf-name-field','cf-email-field']
+  ['cf-title-field','cf-posa-field','cf-posb-field','cf-defpos-field','cf-first-name-field','cf-email-field']
     .forEach(clearFieldError);
   openModal('create-modal');
 });

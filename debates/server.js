@@ -822,6 +822,25 @@ app.post('/admin/api/challenges/:id/title', requireAdmin, async (req, res) => {
   }
 });
 
+app.post('/admin/api/challenges/:id/schedule-time', requireAdmin, async (req, res) => {
+  const val = req.body.scheduled_at;
+  try {
+    if (!val) {
+      await pool.query(`UPDATE challenges SET scheduled_at = NULL WHERE id = $1`, [req.params.id]);
+    } else {
+      // val is a local datetime string (YYYY-MM-DDTHH:MM) in Europe/London time
+      await pool.query(
+        `UPDATE challenges SET scheduled_at = timezone('Europe/London', $1::TIMESTAMP) WHERE id = $2`,
+        [val, req.params.id]
+      );
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
 app.post('/admin/api/challenges/:id/status', requireAdmin, async (req, res) => {
   const { status } = req.body;
   if (!['open', 'closed'].includes(status)) {

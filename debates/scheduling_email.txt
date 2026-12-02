@@ -11,7 +11,7 @@ Your opponent will be <opponent's name>. You can find out a little more about th
 
 <opponent's name> will be arguing <opponent's position>, while you will be arguing <recipient's position>.
 
-Could you please indicate your availability over the next few weeks using the link below? If none of the dates work for you, no worries – we can arrange another time. The whole session should take less than an hour.
+Could you please indicate your availability over the next few weeks using the link below? If none of the dates work for you, no worries - we can arrange another time. The whole session should take less than an hour.
 
 <scheduling link>
 

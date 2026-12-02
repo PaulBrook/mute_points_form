@@ -113,14 +113,16 @@ const mailer = process.env.SMTP_HOST
     })
   : null;
 
-function sendMail(to, subject, text) {
+function sendMail(to, subject, text, html) {
   if (!mailer) {
     console.log('[EMAIL skipped — no SMTP configured]');
     console.log(`  To: ${to}\n  Subject: ${subject}\n  ---\n${text}\n`);
     return Promise.resolve();
   }
+  const msg = { from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject, text };
+  if (html) msg.html = html;
   return mailer
-    .sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject, text })
+    .sendMail(msg)
     .catch(err => console.error('Email failed:', err.message));
 }
 
@@ -1099,6 +1101,7 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
     ? links.map(l => l.label ? `${l.label}: ${l.url}` : l.url).join('\n')
     : null;
 
+  // ── Plain text ──
   let body = schedulingEmailTemplate.body
     .replaceAll('<first name>', firstName)
     .replaceAll('<debate title>', debateTitle)
@@ -1116,7 +1119,39 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
     );
   }
 
-  return { subject: schedulingEmailTemplate.subject, body };
+  // ── HTML ──
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const b   = s => `<strong>${esc(s)}</strong>`;
+  const linksHtml = links.length
+    ? links.map(l => l.label ? `${esc(l.label)}: <a href="${esc(l.url)}">${esc(l.url)}</a>` : `<a href="${esc(l.url)}">${esc(l.url)}</a>`).join('<br>')
+    : null;
+
+  let htmlBody = schedulingEmailTemplate.body
+    .replaceAll('<first name>', b(firstName))
+    .replaceAll('<debate title>', b(debateTitle))
+    .replaceAll("<opponent's name>", b(opponentName))
+    .replaceAll("<opponent's position>", b(opponentPosition))
+    .replaceAll("<recipient's position>", b(recipientPosition))
+    .replaceAll('<scheduling link>', `<a href="${esc(schedulingLink)}">${esc(schedulingLink)}</a>`);
+
+  if (linksHtml) {
+    htmlBody = htmlBody.replaceAll("<opponent's links>", linksHtml);
+  } else {
+    htmlBody = htmlBody.replace(
+      /You can find out a little more about them using the following links:\r?\n\r?\n<opponent's links>\r?\n/,
+      ''
+    );
+  }
+
+  // Convert plain-text line breaks to HTML paragraphs
+  const htmlContent = htmlBody
+    .split(/\n\n+/)
+    .map(para => `<p>${para.trim().replace(/\n/g, '<br>')}</p>`)
+    .join('\n');
+
+  const html = `<!DOCTYPE html><html><body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#333;line-height:1.6">${htmlContent}</body></html>`;
+
+  return { subject: schedulingEmailTemplate.subject, body, html };
 }
 
 app.post('/admin/api/challenges/:id/send-scheduling-emails', requireAdmin, async (req, res) => {
@@ -1161,8 +1196,8 @@ app.post('/admin/api/challenges/:id/send-scheduling-emails', requireAdmin, async
     });
 
     await Promise.all([
-      sendMail(ch.challenger_email, challengerEmail.subject, challengerEmail.body),
-      sendMail(ch.acceptor_email,   acceptorEmail.subject,   acceptorEmail.body),
+      sendMail(ch.challenger_email, challengerEmail.subject, challengerEmail.body, challengerEmail.html),
+      sendMail(ch.acceptor_email,   acceptorEmail.subject,   acceptorEmail.body,   acceptorEmail.html),
     ]);
 
     res.json({ success: true });

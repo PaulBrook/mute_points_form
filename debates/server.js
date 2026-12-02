@@ -1123,7 +1123,7 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
   } else {
     body = body.replace(
       /You can find out a little more about them using the following links:\r?\n\r?\n<opponent's links>\r?\n/,
-      ''
+      '\n'
     );
   }
 
@@ -1149,7 +1149,7 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
   } else {
     htmlBody = htmlBody.replace(
       /You can find out a little more about them using the following links:\r?\n\r?\n<opponent's links>\r?\n/,
-      ''
+      '\n'
     );
   }
 

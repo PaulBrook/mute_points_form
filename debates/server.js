@@ -787,6 +787,15 @@ app.post('/admin/api/challenges/:id/challenger', requireAdmin, async (req, res) 
       `UPDATE challenges SET challenger_name = $1, challenger_email = $2, challenger_links = $3 WHERE id = $4`,
       [name, email, JSON.stringify(links), req.params.id]
     );
+    if (name) {
+      const { rows } = await pool.query(
+        `SELECT c.status, a.acceptor_name FROM challenges c LEFT JOIN acceptances a ON a.challenge_id = c.id WHERE c.id = $1`,
+        [req.params.id]
+      );
+      if (rows[0] && rows[0].status === 'open' && rows[0].acceptor_name && rows[0].acceptor_name.trim()) {
+        await pool.query(`UPDATE challenges SET status = 'matched' WHERE id = $1`, [req.params.id]);
+      }
+    }
     res.json({ success: true });
   } catch (err) {
     console.error(err);

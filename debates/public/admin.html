@@ -681,12 +681,20 @@ function renderCard(c) {
     : '';
   const matchedLine = c.accepted_at ? `<br>Matched: ${fmt(c.accepted_at)}` : '';
 
+  const ecfParts = (c.challenger_name || '').split(' ');
+  const ecfFirst = ecfParts[0] || '';
+  const ecfLast  = ecfParts.slice(1).join(' ');
+
   const editForm = `
     <div class="edit-challenger-form" id="ecf-${c.id}">
       <div class="ctf-row">
         <div class="ctf-field">
-          <label>Name</label>
-          <input type="text" id="ecf-name-${c.id}" value="${esc(c.challenger_name || '')}" placeholder="e.g. Alice Smith">
+          <label>First name</label>
+          <input type="text" id="ecf-first-${c.id}" value="${esc(ecfFirst)}" placeholder="e.g. Alice">
+        </div>
+        <div class="ctf-field">
+          <label>Last name <span style="font-weight:400">(optional)</span></label>
+          <input type="text" id="ecf-last-${c.id}" value="${esc(ecfLast)}" placeholder="e.g. Smith">
         </div>
         <div class="ctf-field">
           <label>Email</label>
@@ -698,12 +706,20 @@ function renderCard(c) {
       <button class="action-btn" data-id="${c.id}" data-action="cancel-edit" style="background:#f0f0f0;color:#333">Cancel</button>
     </div>`;
 
+  const eofParts = (c.acceptor_name || '').split(' ');
+  const eofFirst = eofParts[0] || '';
+  const eofLast  = eofParts.slice(1).join(' ');
+
   const editOpponentForm = `
     <div class="edit-challenger-form" id="eof-${c.id}">
       <div class="ctf-row">
         <div class="ctf-field">
-          <label>Name</label>
-          <input type="text" id="eof-name-${c.id}" value="${esc(c.acceptor_name || '')}" placeholder="e.g. Bob Jones">
+          <label>First name</label>
+          <input type="text" id="eof-first-${c.id}" value="${esc(eofFirst)}" placeholder="e.g. Bob">
+        </div>
+        <div class="ctf-field">
+          <label>Last name <span style="font-weight:400">(optional)</span></label>
+          <input type="text" id="eof-last-${c.id}" value="${esc(eofLast)}" placeholder="e.g. Jones">
         </div>
         <div class="ctf-field">
           <label>Email</label>
@@ -827,7 +843,9 @@ async function setStatus(id, action) {
   }
 
   if (action === 'save-challenger') {
-    const name  = document.getElementById(`ecf-name-${id}`).value.trim();
+    const firstName = document.getElementById(`ecf-first-${id}`).value.trim();
+    const lastName  = document.getElementById(`ecf-last-${id}`).value.trim();
+    const name  = firstName + (lastName ? ' ' + lastName : '');
     const email = document.getElementById(`ecf-email-${id}`).value.trim();
     const links = readLinks('ecf', id);
     try {
@@ -857,7 +875,9 @@ async function setStatus(id, action) {
   }
 
   if (action === 'save-opponent-edit') {
-    const name  = document.getElementById(`eof-name-${id}`).value.trim();
+    const firstName = document.getElementById(`eof-first-${id}`).value.trim();
+    const lastName  = document.getElementById(`eof-last-${id}`).value.trim();
+    const name  = firstName + (lastName ? ' ' + lastName : '');
     const email = document.getElementById(`eof-email-${id}`).value.trim();
     const links = readLinks('eof', id);
     try {

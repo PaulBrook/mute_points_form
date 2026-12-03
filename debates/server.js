@@ -1209,8 +1209,8 @@ function formatDebateDateUK(utcIso) {
 }
 
 function formatTimeInTz(utcIso, tz) {
-  return new Date(utcIso).toLocaleString('en-GB', {
-    timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false,
+  return new Date(utcIso).toLocaleString('en-US', {
+    timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true,
   }) + ` (${tz})`;
 }
 
@@ -1219,8 +1219,10 @@ function buildConfirmHtml(body, subs) {
 
   // Escape body first, then replace escaped placeholders with HTML values
   let html = esc(body);
-  for (const { placeholder, value, bold } of subs) {
-    const htmlVal = bold ? `<strong>${esc(value)}</strong>` : esc(value);
+  for (const { placeholder, value, bold, color } of subs) {
+    const htmlVal = bold
+      ? `<strong${color ? ` style="color:${color}"` : ''}>${esc(value)}</strong>`
+      : esc(value);
     html = html.replaceAll(esc(placeholder), htmlVal);
   }
 
@@ -1250,6 +1252,9 @@ function buildConfirmHtml(body, subs) {
       if (inBullets) { result += '</ul>\n'; inBullets = false; }
       result += `<p><u>${trimmed}</u></p>\n<ul>\n`;
       inBullets = true;
+    } else if (trimmed === 'Date &amp; Time:' || trimmed === 'Title:') {
+      flushPara();
+      result += `<p><u>${trimmed}</u></p>\n`;
     } else if (!trimmed) {
       if (inBullets) { result += '</ul>\n'; inBullets = false; }
       else { flushPara(); }
@@ -1292,13 +1297,13 @@ function buildConfirmationEmail({ firstName1, firstName2, debateTitle, debateDat
     { placeholder: '<first name 2>',                   value: firstName2,              bold: false },
     { placeholder: '<debate title>',                   value: debateTitle,             bold: true  },
     { placeholder: '<Day and Debate Date>',            value: debateDate,              bold: true  },
-    { placeholder: TZ1_PLACEHOLDER,                    value: tz1Time,                 bold: true  },
-    { placeholder: '<DEBATE POSITION 1 IN UPPER CASE>', value: position1.toUpperCase(), bold: true  },
-    { placeholder: '<DEBATE POSITION 2 IN UPPER CASE>', value: position2.toUpperCase(), bold: true  },
+    { placeholder: TZ1_PLACEHOLDER,                    value: tz1Time,                 bold: true, color: 'red'  },
+    { placeholder: '<DEBATE POSITION 1 IN UPPER CASE>', value: position1.toUpperCase(), bold: true, color: 'red'  },
+    { placeholder: '<DEBATE POSITION 2 IN UPPER CASE>', value: position2.toUpperCase(), bold: true, color: 'blue' },
   ];
 
   if (tz2Time) {
-    subs.push({ placeholder: TZ2_PLACEHOLDER, value: tz2Time, bold: true });
+    subs.push({ placeholder: TZ2_PLACEHOLDER, value: tz2Time, bold: true, color: 'blue' });
   } else {
     // Remove the " / <tz2 placeholder>" from the body before passing to HTML builder
     body = body.replace(` / ${TZ2_PLACEHOLDER}`, '');

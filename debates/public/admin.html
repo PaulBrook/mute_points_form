@@ -791,8 +791,8 @@ function renderCard(c) {
         <div class="scheduling-field"><span class="scheduling-label">Result</span><span class="scheduling-val">${linkOrText(c.scheduling_result)}</span></div>
         <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-shrink:0">
           <button class="action-btn schedule-btn" data-id="${c.id}" data-action="initiate-scheduling" style="font-size:10px">Initiate Scheduling</button>
-          ${c.scheduling_invite ? `<button class="action-btn email-btn" data-id="${c.id}" data-action="send-scheduling-emails" style="font-size:10px">Send Scheduling Emails</button>` : ''}
-          ${c.scheduled_at ? `<button class="action-btn email-btn" data-id="${c.id}" data-action="send-confirmation-email" style="font-size:10px;background:#7c3aed;color:#fff">Send Confirmation Email</button>` : ''}
+          ${c.scheduling_invite ? `<button class="action-btn email-btn" data-id="${c.id}" data-action="send-scheduling-emails" style="font-size:10px">Draft Scheduling Emails</button>` : ''}
+          ${c.scheduled_at ? `<button class="action-btn email-btn" data-id="${c.id}" data-action="send-confirmation-email" style="font-size:10px;background:#7c3aed;color:#fff">Draft Confirmation Email</button>` : ''}
           <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-scheduling" style="font-size:10px">Edit scheduling</button>
         </div>
       </div>
@@ -1117,36 +1117,36 @@ async function initiateScheduling(id) {
 // ── Send Scheduling Emails ──────────────────────────────────────
 
 async function sendSchedulingEmails(id) {
-  if (!confirm('Send scheduling emails to both debaters?')) return;
+  if (!confirm('Draft scheduling emails to both debaters?')) return;
   const btn = document.querySelector(`[data-id="${id}"][data-action="send-scheduling-emails"]`);
-  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Drafting…'; }
   try {
     const res = await fetch(`/admin/api/challenges/${id}/send-scheduling-emails`, { method: 'POST' });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || 'Failed');
     }
-    alert('Emails sent to both debaters.');
+    alert('Scheduling email drafts created.');
   } catch (err) {
-    alert('Could not send emails: ' + err.message);
-    if (btn) { btn.disabled = false; btn.textContent = 'Send Scheduling Emails'; }
+    alert('Could not create drafts: ' + err.message);
+    if (btn) { btn.disabled = false; btn.textContent = 'Draft Scheduling Emails'; }
   }
 }
 
 async function sendConfirmationEmail(id) {
-  if (!confirm('Send confirmation email (BCC both debaters)?')) return;
+  if (!confirm('Draft confirmation email (BCC both debaters)?')) return;
   const btn = document.querySelector(`[data-id="${id}"][data-action="send-confirmation-email"]`);
-  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Drafting…'; }
   try {
     const res = await fetch(`/admin/api/challenges/${id}/send-confirmation-email`, { method: 'POST' });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || 'Failed');
     }
-    alert('Confirmation email sent.');
+    alert('Confirmation email draft created.');
   } catch (err) {
-    alert('Could not send email: ' + err.message);
-    if (btn) { btn.disabled = false; btn.textContent = 'Send Confirmation Email'; }
+    alert('Could not create draft: ' + err.message);
+    if (btn) { btn.disabled = false; btn.textContent = 'Draft Confirmation Email'; }
   }
 }
 

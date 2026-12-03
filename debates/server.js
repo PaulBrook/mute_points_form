@@ -1172,26 +1172,27 @@ app.delete('/admin/api/verified-debaters/:email', requireAdmin, async (req, res)
 
 // ── Scheduling email template ─────────────────────────────────────────────────
 
-let schedulingEmailTemplate = null;
-try {
-  const raw = fs.readFileSync(path.join(__dirname, 'scheduling_email.txt'), 'utf8');
+function loadEmailTemplate(filename) {
+  const raw = fs.readFileSync(path.join(__dirname, filename), 'utf8')
+    .replace(/‘|’/g, "'")  // normalize curly apostrophes/quotes
+    .replace(/“|”/g, '"'); // normalize curly double-quotes
   const firstNewline = raw.indexOf('\n');
-  schedulingEmailTemplate = {
+  return {
     subject: raw.slice(0, firstNewline).replace(/^Subject:\s*/i, '').trim(),
     body: raw.slice(firstNewline + 1).replace(/^\n+/, ''),
   };
+}
+
+let schedulingEmailTemplate = null;
+try {
+  schedulingEmailTemplate = loadEmailTemplate('scheduling_email.txt');
 } catch (err) {
   console.warn('Could not load scheduling_email.txt:', err.message);
 }
 
 let confirmEmailTemplate = null;
 try {
-  const raw = fs.readFileSync(path.join(__dirname, 'date_confirm_email.txt'), 'utf8');
-  const firstNewline = raw.indexOf('\n');
-  confirmEmailTemplate = {
-    subject: raw.slice(0, firstNewline).replace(/^Subject:\s*/i, '').trim(),
-    body: raw.slice(firstNewline + 1).replace(/^\n+/, ''),
-  };
+  confirmEmailTemplate = loadEmailTemplate('date_confirm_email.txt');
 } catch (err) {
   console.warn('Could not load date_confirm_email.txt:', err.message);
 }

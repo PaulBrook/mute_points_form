@@ -1,7 +1,9 @@
 require('dotenv').config();
 const express  = require('express');
 const { Pool } = require('pg');
-const nodemailer = require('nodemailer');
+const nodemailer   = require('nodemailer');
+const MailComposer = require('nodemailer/lib/mail-composer');
+const { ImapFlow } = require('imapflow');
 const { rateLimit } = require('express-rate-limit');
 const { randomUUID } = require('crypto');
 const path = require('path');
@@ -125,6 +127,36 @@ function sendMail(to, subject, text, html, bcc) {
   return mailer
     .sendMail(msg)
     .catch(err => console.error('Email failed:', err.message));
+}
+
+async function createDraft(to, subject, text, html, bcc) {
+  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+  const raw = await new Promise((resolve, reject) => {
+    const mail = new MailComposer({ from, to, subject, text, html, bcc });
+    mail.compile().build((err, buf) => err ? reject(err) : resolve(buf));
+  });
+
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    console.log('[DRAFT skipped — no IMAP configured]');
+    console.log(`  To: ${to}\n  Subject: ${subject}\n  ---\n${text}\n`);
+    return;
+  }
+
+  const client = new ImapFlow({
+    host:   process.env.IMAP_HOST   || 'imap.gmail.com',
+    port:   parseInt(process.env.IMAP_PORT || '993'),
+    secure: true,
+    auth:   { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    logger: false,
+  });
+
+  await client.connect();
+  try {
+    const folder = process.env.IMAP_DRAFTS_FOLDER || '[Gmail]/Drafts';
+    await client.append(folder, raw, ['\\Draft'], new Date());
+  } finally {
+    await client.logout();
+  }
 }
 
 // ── Middleware ────────────────────────────────────────────────────────────────
@@ -1365,8 +1397,8 @@ app.post('/admin/api/challenges/:id/send-scheduling-emails', requireAdmin, async
     });
 
     await Promise.all([
-      sendMail(ch.challenger_email, challengerEmail.subject, challengerEmail.body, challengerEmail.html),
-      sendMail(ch.acceptor_email,   acceptorEmail.subject,   acceptorEmail.body,   acceptorEmail.html),
+      createDraft(ch.challenger_email, challengerEmail.subject, challengerEmail.body, challengerEmail.html),
+      createDraft(ch.acceptor_email,   acceptorEmail.subject,   acceptorEmail.body,   acceptorEmail.html),
     ]);
 
     res.json({ success: true });
@@ -1429,8 +1461,8 @@ app.post('/admin/api/challenges/:id/send-confirmation-email', requireAdmin, asyn
 
     if (!email) return res.status(500).json({ error: 'Failed to build email.' });
 
-    // Send to self (To:), BCC both debaters
-    await sendMail(
+    // Create draft: To self, BCC both debaters
+    await createDraft(
       ORGANISER_EMAIL || (process.env.SMTP_FROM || process.env.SMTP_USER),
       email.subject,
       email.body,

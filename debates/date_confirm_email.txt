@@ -10,6 +10,7 @@ Date & Time:
 
 Title:
 <debate title>
+
 <first name 1> will be arguing <DEBATE POSITION 1 IN UPPER CASE> and <first name 2> will be arguing <DEBATE POSITION 2 IN UPPER CASE>.
 
 If you haven't seen them already, there are example debates at youtube.com/@mutepoints. These should give you an idea of what to expect.

@@ -68,6 +68,9 @@ async function initSchema() {
     ALTER TABLE challenges ALTER COLUMN challenger_position DROP NOT NULL;
     ALTER TABLE challenges ADD COLUMN IF NOT EXISTS scheduling_invite TEXT DEFAULT '';
     ALTER TABLE challenges ADD COLUMN IF NOT EXISTS scheduling_result TEXT DEFAULT '';
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS acceptor_name  TEXT DEFAULT '';
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS acceptor_email TEXT DEFAULT '';
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS acceptor_links JSONB DEFAULT '[]';
 
     CREATE TABLE IF NOT EXISTS verified_debaters (
       email        TEXT PRIMARY KEY,
@@ -785,7 +788,10 @@ app.get('/admin/api/challenges', requireAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
       SELECT
-        c.*, a.acceptor_name, a.acceptor_email, a.acceptor_links,
+        c.*,
+        COALESCE(NULLIF(a.acceptor_name,''), NULLIF(c.acceptor_name,''))   AS acceptor_name,
+        COALESCE(NULLIF(a.acceptor_email,''), NULLIF(c.acceptor_email,'')) AS acceptor_email,
+        COALESCE(a.acceptor_links, c.acceptor_links)                       AS acceptor_links,
         a.created_at AS accepted_at,
         pa.id AS pending_id, pa.acceptor_name AS pending_name, pa.acceptor_email AS pending_email,
         pa.acceptor_links AS pending_links, pa.acceptor_position AS pending_position,
@@ -1329,7 +1335,7 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
     body = body.replaceAll("<opponent's links>", linksText);
   } else {
     body = body.replace(
-      /You can find out a little more about them using the following links:\r?\n\r?\n<opponent's links>\r?\n/,
+      /You can find out a little more about [^\n]* using the following links:\r?\n\r?\n<opponent's links>\r?\n/,
       '\n'
     );
   }
@@ -1355,7 +1361,7 @@ function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLi
     htmlBody = htmlBody.replaceAll("<opponent's links>", linksHtml);
   } else {
     htmlBody = htmlBody.replace(
-      /You can find out a little more about them using the following links:\r?\n\r?\n<opponent's links>\r?\n/,
+      /You can find out a little more about [^\n]* using the following links:\r?\n\r?\n<opponent's links>\r?\n/,
       '\n'
     );
   }
@@ -1378,7 +1384,9 @@ app.post('/admin/api/challenges/:id/send-scheduling-emails', requireAdmin, async
       SELECT c.title, c.position_a, c.position_b, c.challenger_position,
              c.challenger_name, c.challenger_email, c.challenger_links,
              c.scheduling_invite,
-             a.acceptor_name, a.acceptor_email, a.acceptor_links
+             COALESCE(NULLIF(a.acceptor_name,''), NULLIF(c.acceptor_name,''))   AS acceptor_name,
+             COALESCE(NULLIF(a.acceptor_email,''), NULLIF(c.acceptor_email,'')) AS acceptor_email,
+             COALESCE(a.acceptor_links, c.acceptor_links)                       AS acceptor_links
       FROM challenges c
       LEFT JOIN acceptances a ON a.challenge_id = c.id
       WHERE c.id = $1 AND c.status = 'matched'
@@ -1431,7 +1439,8 @@ app.post('/admin/api/challenges/:id/send-confirmation-email', requireAdmin, asyn
       SELECT c.title, c.position_a, c.position_b, c.challenger_position,
              c.challenger_name, c.challenger_email,
              c.scheduled_at, c.scheduling_result,
-             a.acceptor_name, a.acceptor_email
+             COALESCE(NULLIF(a.acceptor_name,''), NULLIF(c.acceptor_name,''))   AS acceptor_name,
+             COALESCE(NULLIF(a.acceptor_email,''), NULLIF(c.acceptor_email,'')) AS acceptor_email
       FROM challenges c
       LEFT JOIN acceptances a ON a.challenge_id = c.id
       WHERE c.id = $1 AND c.status = 'matched'

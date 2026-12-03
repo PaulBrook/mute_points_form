@@ -405,7 +405,7 @@ app.post('/api/challenges', submitLimit, async (req, res) => {
   sendMail(
     email,
     `Verify your Mute Points debate challenge`,
-    `Hi ${name},\n\n` +
+    `Hi ${name.split(' ')[0]},\n\n` +
     `You've posted a debate challenge on Mute Points:\n\n` +
     `"${title}"\n` +
     `Your position: ${defLabel}\n\n` +
@@ -475,7 +475,7 @@ app.post('/api/challenges/:id/accept', submitLimit, async (req, res) => {
     sendMail(
       email,
       `Confirm your place in a Mute Points debate`,
-      `Hi ${name},\n\n` +
+      `Hi ${name.split(' ')[0]},\n\n` +
       `You've signed up for a debate on Mute Points:\n\n` +
       `"${challenge.title}"\n` +
       `Your position: ${acceptorPos}\n\n` +

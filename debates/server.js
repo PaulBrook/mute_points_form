@@ -1255,7 +1255,7 @@ function buildConfirmHtml(body, subs) {
       inBullets = true;
     } else if (trimmed === 'Date &amp; Time:' || trimmed === 'Title:') {
       flushPara();
-      result += `<p><u>${trimmed}</u></p>\n`;
+      paraLines.push(`<u>${trimmed}</u>`);
     } else if (!trimmed) {
       if (inBullets) { result += '</ul>\n'; inBullets = false; }
       else { flushPara(); }

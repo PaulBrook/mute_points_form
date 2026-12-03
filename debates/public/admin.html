@@ -1127,6 +1127,7 @@ async function sendSchedulingEmails(id) {
       throw new Error(data.error || 'Failed');
     }
     alert('Scheduling email drafts created.');
+    if (btn) { btn.disabled = false; btn.textContent = 'Draft Scheduling Emails'; }
   } catch (err) {
     alert('Could not create drafts: ' + err.message);
     if (btn) { btn.disabled = false; btn.textContent = 'Draft Scheduling Emails'; }
@@ -1144,6 +1145,7 @@ async function sendConfirmationEmail(id) {
       throw new Error(data.error || 'Failed');
     }
     alert('Confirmation email draft created.');
+    if (btn) { btn.disabled = false; btn.textContent = 'Draft Confirmation Email'; }
   } catch (err) {
     alert('Could not create draft: ' + err.message);
     if (btn) { btn.disabled = false; btn.textContent = 'Draft Confirmation Email'; }

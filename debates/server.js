@@ -138,7 +138,8 @@ function buildMimeMessage({ from, to, bcc, subject, text, html }) {
     : subject;
   const b64 = s => Buffer.from(s).toString('base64').match(/.{1,76}/g).join('\r\n');
 
-  let msg = `From: ${from}\r\nTo: ${to}\r\n`;
+  let msg = `From: ${from}\r\n`;
+  if (to) msg += `To: ${to}\r\n`;
   if (bcc) {
     const bccList = Array.isArray(bcc) ? bcc.filter(Boolean).join(', ') : bcc;
     if (bccList) msg += `Bcc: ${bccList}\r\n`;
@@ -1492,9 +1493,8 @@ app.post('/admin/api/challenges/:id/send-confirmation-email', requireAdmin, asyn
 
     if (!email) return res.status(500).json({ error: 'Failed to build email.' });
 
-    // Create draft: To self, BCC both debaters
     await createDraft(
-      ORGANISER_EMAIL || (process.env.SMTP_FROM || process.env.SMTP_USER),
+      null,
       email.subject,
       email.body,
       email.html,

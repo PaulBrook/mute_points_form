@@ -792,7 +792,7 @@ function renderCard(c) {
         <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-shrink:0">
           <button class="action-btn schedule-btn" data-id="${c.id}" data-action="initiate-scheduling" style="font-size:10px">Initiate Scheduling</button>
           ${c.scheduling_invite ? `<button class="action-btn email-btn" data-id="${c.id}" data-action="send-scheduling-emails" style="font-size:10px">Send Scheduling Emails</button>` : ''}
-          ${c.scheduled_at ? `<button class="action-btn email-btn" data-id="${c.id}" data-action="send-confirmation-email" style="font-size:10px;background:#7c3aed">Send Confirmation Email</button>` : ''}
+          ${c.scheduled_at ? `<button class="action-btn email-btn" data-id="${c.id}" data-action="send-confirmation-email" style="font-size:10px;background:#7c3aed;color:#fff">Send Confirmation Email</button>` : ''}
           <button class="action-btn edit-btn" data-id="${c.id}" data-action="edit-scheduling" style="font-size:10px">Edit scheduling</button>
         </div>
       </div>

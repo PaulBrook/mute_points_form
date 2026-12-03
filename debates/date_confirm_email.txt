@@ -1,0 +1,40 @@
+Subject: Debate Confirmation: <debate title>
+
+
+Hi <first name 1> and <first name 2>,
+
+Thank you for agreeing to debate; it seems we have a date and time that works for everyone!
+
+Date & Time:
+<Day and Debate Date> at <Debate Time in Timezone 1 from the schedulegend results page> / <Debate Time in Timezone 2 from the schedulegend results page or only 1 timezone is listed if there is only 1 timezone on the schedulegend results page>.
+
+Title:
+<debate title>
+<first name 1> will be arguing <DEBATE POSITION 1 IN UPPER CASE> and <first name 2> will be arguing <DEBATE POSITION 2 IN UPPER CASE>.
+
+If you haven't seen them already, there are example debates at youtube.com/@mutepoints. These should give you an idea of what to expect.
+
+Please note that the debate format usually gives each person 10 minutes each to speak in total. Sometimes people want more time, so let me know if you don't think 10 minutes each will suffice.
+
+The debate format is very simple and we can discuss and practice before we begin - but more details are below if you would like them:
+
+Rules recap:
+When the debate starts, your clock will count down whenever you have control of the mic (like speed-chess).
+When you don't have the mic, you will be muted.
+You can take or pass the mic whenever you want (providing you have time remaining on your clock) by clicking on the relevant button on your screen.
+There is a 10-second buffer period when the mic changes hands in which it can't change again - this will be indicated on screen, but you can debate as normal during the buffer period (a lot simpler than it sounds).
+Once a speaker's time has expired, the other speaker will have the mic for the remainder of the time.
+Notes:
+I will email the debate link to you guys an hour before the time of the debate.
+The platform is just my website.
+When you click the link to join the room, your browser will probably ask you if you want to allow the website to access your microphone and your camera. You will need to permit the access for us to proceed.
+When you join the room at the debate time, you should be able to hear (but not see) me. If there's a problem then please send me a quick email. You should also be able to see and hear each other once you have both joined.
+There won't be any formal opening or closing statements, but the speaking time you have is yours to use as you please. Just remember that the other person can interrupt you any time they like!
+Because of the nature of the format, interruptions are encouraged; if you feel like you want to counter something the other person has said then feel free to grab the mic; don't be too polite :)
+Before the clocks begin counting down, I'll ask that you just take a moment to introduce yourselves. The introductions should brief but you can mention anything about yourself you like.
+Please make sure you have a solid internet connection if possible :)
+
+Please let me know as soon as possible if I have any of the details wrong in this email or if you have any questions, otherwise I'll be in touch again a little closer to the debate.
+
+Thank you so much!
+Paul.

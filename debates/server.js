@@ -113,7 +113,7 @@ const mailer = process.env.SMTP_HOST
     })
   : null;
 
-function sendMail(to, subject, text, html) {
+function sendMail(to, subject, text, html, bcc) {
   if (!mailer) {
     console.log('[EMAIL skipped — no SMTP configured]');
     console.log(`  To: ${to}\n  Subject: ${subject}\n  ---\n${text}\n`);
@@ -121,6 +121,7 @@ function sendMail(to, subject, text, html) {
   }
   const msg = { from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject, text };
   if (html) msg.html = html;
+  if (bcc) msg.bcc = bcc;
   return mailer
     .sendMail(msg)
     .catch(err => console.error('Email failed:', err.message));
@@ -1129,6 +1130,133 @@ try {
   console.warn('Could not load scheduling_email.txt:', err.message);
 }
 
+let confirmEmailTemplate = null;
+try {
+  const raw = fs.readFileSync(path.join(__dirname, 'date_confirm_email.txt'), 'utf8');
+  const firstNewline = raw.indexOf('\n');
+  confirmEmailTemplate = {
+    subject: raw.slice(0, firstNewline).replace(/^Subject:\s*/i, '').trim(),
+    body: raw.slice(firstNewline + 1).replace(/^\n+/, ''),
+  };
+} catch (err) {
+  console.warn('Could not load date_confirm_email.txt:', err.message);
+}
+
+// ── Confirmation email builder ────────────────────────────────────────────────
+
+const TZ2_PLACEHOLDER = "<Debate Time in Timezone 2 from the schedulegend results page or only 1 timezone is listed if there is only 1 timezone on the schedulegend results page>";
+const TZ1_PLACEHOLDER = "<Debate Time in Timezone 1 from the schedulegend results page>";
+
+function formatDebateDateUK(utcIso) {
+  return new Date(utcIso).toLocaleString('en-GB', {
+    timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
+}
+
+function formatTimeInTz(utcIso, tz) {
+  return new Date(utcIso).toLocaleString('en-GB', {
+    timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false,
+  }) + ` (${tz})`;
+}
+
+function buildConfirmHtml(body, subs) {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  // Escape body first, then replace escaped placeholders with HTML values
+  let html = esc(body);
+  for (const { placeholder, value, bold } of subs) {
+    const htmlVal = bold ? `<strong>${esc(value)}</strong>` : esc(value);
+    html = html.replaceAll(esc(placeholder), htmlVal);
+  }
+
+  // Linkify bare URLs
+  html = html.replace(/(https?:\/\/[^\s<]+|(?:youtube\.com)\/[^\s<]+)/g, url => {
+    const href = url.startsWith('http') ? url : 'https://' + url;
+    return `<a href="${href}">${url}</a>`;
+  });
+
+  // Parse line by line: detect Rules recap / Notes sections → underlined header + <ul>
+  const lines = html.split('\n');
+  let result = '';
+  let inBullets = false;
+  let paraLines = [];
+
+  const flushPara = () => {
+    if (paraLines.length) {
+      result += `<p>${paraLines.join('<br>')}</p>\n`;
+      paraLines = [];
+    }
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed === 'Rules recap:' || trimmed === 'Notes:') {
+      flushPara();
+      if (inBullets) { result += '</ul>\n'; inBullets = false; }
+      result += `<p><u>${trimmed}</u></p>\n<ul>\n`;
+      inBullets = true;
+    } else if (!trimmed) {
+      if (inBullets) { result += '</ul>\n'; inBullets = false; }
+      else { flushPara(); }
+    } else if (inBullets) {
+      result += `<li>${trimmed}</li>\n`;
+    } else {
+      paraLines.push(trimmed);
+    }
+  }
+  if (inBullets) result += '</ul>\n';
+  flushPara();
+
+  return `<!DOCTYPE html><html><body>${result}</body></html>`;
+}
+
+function buildConfirmationEmail({ firstName1, firstName2, debateTitle, debateDate, tz1Time, tz2Time, position1, position2 }) {
+  if (!confirmEmailTemplate) return null;
+
+  const subject = confirmEmailTemplate.subject.replace('<debate title>', debateTitle);
+
+  // Plain text substitutions
+  let body = confirmEmailTemplate.body
+    .replace('<first name 1>', firstName1)
+    .replace('<first name 2>', firstName2)
+    .replaceAll('<debate title>', debateTitle)
+    .replace('<Day and Debate Date>', debateDate)
+    .replace(TZ1_PLACEHOLDER, tz1Time)
+    .replace('<DEBATE POSITION 1 IN UPPER CASE>', position1.toUpperCase())
+    .replace('<DEBATE POSITION 2 IN UPPER CASE>', position2.toUpperCase());
+
+  if (tz2Time) {
+    body = body.replace(TZ2_PLACEHOLDER, tz2Time);
+  } else {
+    body = body.replace(` / ${TZ2_PLACEHOLDER}`, '');
+  }
+
+  // HTML substitutions
+  const subs = [
+    { placeholder: '<first name 1>',                   value: firstName1,              bold: false },
+    { placeholder: '<first name 2>',                   value: firstName2,              bold: false },
+    { placeholder: '<debate title>',                   value: debateTitle,             bold: true  },
+    { placeholder: '<Day and Debate Date>',            value: debateDate,              bold: true  },
+    { placeholder: TZ1_PLACEHOLDER,                    value: tz1Time,                 bold: true  },
+    { placeholder: '<DEBATE POSITION 1 IN UPPER CASE>', value: position1.toUpperCase(), bold: true  },
+    { placeholder: '<DEBATE POSITION 2 IN UPPER CASE>', value: position2.toUpperCase(), bold: true  },
+  ];
+
+  if (tz2Time) {
+    subs.push({ placeholder: TZ2_PLACEHOLDER, value: tz2Time, bold: true });
+  } else {
+    // Remove the " / <tz2 placeholder>" from the body before passing to HTML builder
+    body = body.replace(` / ${TZ2_PLACEHOLDER}`, '');
+    // For HTML, we need to remove it from the template body passed to buildConfirmHtml
+    // Handle via a no-bold empty substitution that removes it
+    subs.push({ placeholder: ` / ${TZ2_PLACEHOLDER}`, value: '', bold: false });
+  }
+
+  const html = buildConfirmHtml(confirmEmailTemplate.body, subs);
+
+  return { subject, body, html };
+}
+
 function buildSchedulingEmail({ firstName, debateTitle, opponentName, opponentLinks, opponentPosition, recipientPosition, schedulingLink }) {
   if (!schedulingEmailTemplate) return null;
   const links = (opponentLinks || []).filter(l => l.url);
@@ -1240,6 +1368,75 @@ app.post('/admin/api/challenges/:id/send-scheduling-emails', requireAdmin, async
       sendMail(ch.challenger_email, challengerEmail.subject, challengerEmail.body, challengerEmail.html),
       sendMail(ch.acceptor_email,   acceptorEmail.subject,   acceptorEmail.body,   acceptorEmail.html),
     ]);
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.post('/admin/api/challenges/:id/send-confirmation-email', requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  try {
+    const { rows } = await pool.query(`
+      SELECT c.title, c.position_a, c.position_b, c.challenger_position,
+             c.challenger_name, c.challenger_email,
+             c.scheduled_at, c.scheduling_result,
+             a.acceptor_name, a.acceptor_email
+      FROM challenges c
+      LEFT JOIN acceptances a ON a.challenge_id = c.id
+      WHERE c.id = $1 AND c.status = 'matched'
+    `, [id]);
+
+    const ch = rows[0];
+    if (!ch) return res.status(404).json({ error: 'Matched challenge not found.' });
+    if (!ch.scheduled_at) return res.status(400).json({ error: 'No debate time set.' });
+    if (!confirmEmailTemplate) return res.status(500).json({ error: 'Confirmation email template not loaded.' });
+
+    // Fetch participant timezones from schedulegend results page
+    let tz1 = null, tz2 = null;
+    const resultUrl = ch.scheduling_result || '';
+    const viewCode = resultUrl.match(/\/results\/([^/?#]+)/)?.[1];
+    if (viewCode) {
+      try {
+        const sgRes = await fetch(`https://www.schedulegend.com/api/events/view/${encodeURIComponent(viewCode)}`);
+        if (sgRes.ok) {
+          const sgData = await sgRes.json();
+          const tzs = [...new Set((sgData.participant_responses || []).map(p => p.timezone).filter(Boolean))];
+          tz1 = tzs[0] || null;
+          tz2 = tzs[1] || null;
+        }
+      } catch (e) {
+        console.warn('Could not fetch schedulegend timezones:', e.message);
+      }
+    }
+    if (!tz1) tz1 = 'Europe/London';
+
+    const challengerPos = ch.challenger_position === 'A' ? ch.position_a : ch.position_b;
+    const acceptorPos   = ch.challenger_position === 'A' ? ch.position_b : ch.position_a;
+
+    const email = buildConfirmationEmail({
+      firstName1:  (ch.challenger_name || '').split(' ')[0],
+      firstName2:  (ch.acceptor_name   || '').split(' ')[0],
+      debateTitle: ch.title,
+      debateDate:  formatDebateDateUK(ch.scheduled_at),
+      tz1Time:     formatTimeInTz(ch.scheduled_at, tz1),
+      tz2Time:     tz2 && tz2 !== tz1 ? formatTimeInTz(ch.scheduled_at, tz2) : null,
+      position1:   challengerPos,
+      position2:   acceptorPos,
+    });
+
+    if (!email) return res.status(500).json({ error: 'Failed to build email.' });
+
+    // Send to self (To:), BCC both debaters
+    await sendMail(
+      ORGANISER_EMAIL || (process.env.SMTP_FROM || process.env.SMTP_USER),
+      email.subject,
+      email.body,
+      email.html,
+      [ch.challenger_email, ch.acceptor_email].filter(Boolean),
+    );
 
     res.json({ success: true });
   } catch (err) {

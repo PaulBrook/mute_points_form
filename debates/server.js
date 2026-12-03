@@ -2,8 +2,6 @@ require('dotenv').config();
 const express  = require('express');
 const { Pool } = require('pg');
 const nodemailer   = require('nodemailer');
-const _MC = require('nodemailer/dist/cjs/mail-composer');
-const MailComposer = _MC.default || _MC;
 const { ImapFlow } = require('imapflow');
 const { rateLimit } = require('express-rate-limit');
 const { randomUUID } = require('crypto');
@@ -130,12 +128,29 @@ function sendMail(to, subject, text, html, bcc) {
     .catch(err => console.error('Email failed:', err.message));
 }
 
+function buildMimeMessage({ from, to, bcc, subject, text, html }) {
+  const boundary = `----=_Part_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const encSubject = /[^\x20-\x7E]/.test(subject)
+    ? `=?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`
+    : subject;
+  const b64 = s => Buffer.from(s).toString('base64').match(/.{1,76}/g).join('\r\n');
+
+  let msg = `From: ${from}\r\nTo: ${to}\r\n`;
+  if (bcc) {
+    const bccList = Array.isArray(bcc) ? bcc.filter(Boolean).join(', ') : bcc;
+    if (bccList) msg += `Bcc: ${bccList}\r\n`;
+  }
+  msg += `Subject: ${encSubject}\r\nMIME-Version: 1.0\r\n`;
+  msg += `Content-Type: multipart/alternative; boundary="${boundary}"\r\n\r\n`;
+  if (text) msg += `--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(text)}\r\n`;
+  if (html) msg += `--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(html)}\r\n`;
+  msg += `--${boundary}--\r\n`;
+  return Buffer.from(msg);
+}
+
 async function createDraft(to, subject, text, html, bcc) {
   const from = process.env.SMTP_FROM || process.env.SMTP_USER;
-  const raw = await new Promise((resolve, reject) => {
-    const mail = new MailComposer({ from, to, subject, text, html, bcc });
-    mail.compile().build((err, buf) => err ? reject(err) : resolve(buf));
-  });
+  const raw = buildMimeMessage({ from, to, bcc, subject, text, html });
 
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
     console.log('[DRAFT skipped — no IMAP configured]');

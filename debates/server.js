@@ -845,24 +845,34 @@ app.post('/admin/api/challenges/:id/challenger', requireAdmin, async (req, res) 
   const name  = trimStr(req.body.name,  100) || '';
   const email = trimStr(req.body.email, 200) || '';
   const links = parseLinks(Array.isArray(req.body.links) ? req.body.links : []);
+  const id = req.params.id;
+  const client = await pool.connect();
   try {
-    await pool.query(
+    await client.query('BEGIN');
+    await client.query(
       `UPDATE challenges SET challenger_name = $1, challenger_email = $2, challenger_links = $3 WHERE id = $4`,
-      [name, email, JSON.stringify(links), req.params.id]
+      [name, email, JSON.stringify(links), id]
     );
-    if (name) {
-      const { rows } = await pool.query(
+    if (!name) {
+      await client.query(`DELETE FROM acceptances WHERE challenge_id = $1`, [id]);
+      await client.query(`UPDATE challenges SET status = 'open' WHERE id = $1`, [id]);
+    } else {
+      const { rows } = await client.query(
         `SELECT c.status, a.acceptor_name FROM challenges c LEFT JOIN acceptances a ON a.challenge_id = c.id WHERE c.id = $1`,
-        [req.params.id]
+        [id]
       );
       if (rows[0] && rows[0].status === 'open' && rows[0].acceptor_name && rows[0].acceptor_name.trim()) {
-        await pool.query(`UPDATE challenges SET status = 'matched' WHERE id = $1`, [req.params.id]);
+        await client.query(`UPDATE challenges SET status = 'matched' WHERE id = $1`, [id]);
       }
     }
+    await client.query('COMMIT');
     res.json({ success: true });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error(err);
     res.status(500).json({ error: 'Server error.' });
+  } finally {
+    client.release();
   }
 });
 
@@ -1054,6 +1064,12 @@ app.post('/admin/api/challenges/:id/acceptor', requireAdmin, async (req, res) =>
     );
 
     if (aRows.length > 0) {
+      if (!name) {
+        await client.query(`DELETE FROM acceptances WHERE challenge_id = $1`, [id]);
+        await client.query(`UPDATE challenges SET status = 'open' WHERE id = $1`, [id]);
+        await client.query('COMMIT');
+        return res.json({ success: true });
+      }
       await client.query(
         `UPDATE acceptances SET acceptor_name = $1, acceptor_email = $2, acceptor_links = $3 WHERE challenge_id = $4`,
         [name, email, JSON.stringify(links), id]

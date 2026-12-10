@@ -718,7 +718,7 @@ function renderCard(c) {
 
   const ecfPosition = challengerInA ? c.position_a : c.position_b;
   const editForm = `
-    <div class="edit-challenger-form" id="ecf-${c.id}">
+    <div class="edit-challenger-form" id="ecf-${c.id}" style="display:none">
       <div class="ctf-row">
         <div class="ctf-field">
           <label>Position label</label>
@@ -748,7 +748,7 @@ function renderCard(c) {
 
   const eofPosition = challengerInA ? c.position_b : c.position_a;
   const editOpponentForm = `
-    <div class="edit-challenger-form" id="eof-${c.id}">
+    <div class="edit-challenger-form" id="eof-${c.id}" style="display:none">
       <div class="ctf-row">
         <div class="ctf-field">
           <label>Position label</label>
@@ -824,7 +824,7 @@ function renderCard(c) {
         <button class="action-btn" data-id="${c.id}" data-action="cancel-schedule-time" style="background:#f0f0f0;color:#333">Cancel</button>
         <button class="action-btn" data-id="${c.id}" data-action="clear-schedule-time" style="background:#fff0f0;color:#c00">Clear</button>
       </div>
-      <div class="edit-challenger-form" id="sched-${c.id}">
+      <div class="edit-challenger-form" id="sched-${c.id}" style="display:none">
         <div class="ctf-row">
           <div class="ctf-field">
             <label>Scheduling invite URL <span style="font-weight:400;text-transform:none;letter-spacing:0">(e.g. Doodle link)</span></label>

@@ -716,9 +716,14 @@ function renderCard(c) {
   const ecfFirst = ecfParts[0] || '';
   const ecfLast  = ecfParts.slice(1).join(' ');
 
+  const ecfPosition = challengerInA ? c.position_a : c.position_b;
   const editForm = `
     <div class="edit-challenger-form" id="ecf-${c.id}">
       <div class="ctf-row">
+        <div class="ctf-field">
+          <label>Position label</label>
+          <input type="text" id="ecf-position-${c.id}" value="${esc(ecfPosition || '')}" placeholder="e.g. Yes">
+        </div>
         <div class="ctf-field">
           <label>First name</label>
           <input type="text" id="ecf-first-${c.id}" value="${esc(ecfFirst)}" placeholder="e.g. Alice">
@@ -741,9 +746,14 @@ function renderCard(c) {
   const eofFirst = eofParts[0] || '';
   const eofLast  = eofParts.slice(1).join(' ');
 
+  const eofPosition = challengerInA ? c.position_b : c.position_a;
   const editOpponentForm = `
     <div class="edit-challenger-form" id="eof-${c.id}">
       <div class="ctf-row">
+        <div class="ctf-field">
+          <label>Position label</label>
+          <input type="text" id="eof-position-${c.id}" value="${esc(eofPosition || '')}" placeholder="e.g. No">
+        </div>
         <div class="ctf-field">
           <label>First name</label>
           <input type="text" id="eof-first-${c.id}" value="${esc(eofFirst)}" placeholder="e.g. Bob">
@@ -935,14 +945,15 @@ async function setStatus(id, action) {
   if (action === 'save-challenger') {
     const firstName = document.getElementById(`ecf-first-${id}`).value.trim();
     const lastName  = document.getElementById(`ecf-last-${id}`).value.trim();
-    const name  = firstName + (lastName ? ' ' + lastName : '');
-    const email = document.getElementById(`ecf-email-${id}`).value.trim();
-    const links = readLinks('ecf', id);
+    const name     = firstName + (lastName ? ' ' + lastName : '');
+    const email    = document.getElementById(`ecf-email-${id}`).value.trim();
+    const position = document.getElementById(`ecf-position-${id}`).value.trim();
+    const links    = readLinks('ecf', id);
     try {
       const res = await fetch(`/admin/api/challenges/${id}/challenger`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, links }),
+        body: JSON.stringify({ name, email, links, position }),
       });
       if (!res.ok) throw new Error('Failed');
       await loadChallenges();
@@ -967,14 +978,15 @@ async function setStatus(id, action) {
   if (action === 'save-opponent-edit') {
     const firstName = document.getElementById(`eof-first-${id}`).value.trim();
     const lastName  = document.getElementById(`eof-last-${id}`).value.trim();
-    const name  = firstName + (lastName ? ' ' + lastName : '');
-    const email = document.getElementById(`eof-email-${id}`).value.trim();
-    const links = readLinks('eof', id);
+    const name     = firstName + (lastName ? ' ' + lastName : '');
+    const email    = document.getElementById(`eof-email-${id}`).value.trim();
+    const position = document.getElementById(`eof-position-${id}`).value.trim();
+    const links    = readLinks('eof', id);
     try {
       const res = await fetch(`/admin/api/challenges/${id}/acceptor`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, links }),
+        body: JSON.stringify({ name, email, links, position }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));

@@ -842,16 +842,25 @@ app.post('/admin/api/challenges', requireAdmin, async (req, res) => {
 });
 
 app.post('/admin/api/challenges/:id/challenger', requireAdmin, async (req, res) => {
-  const name  = trimStr(req.body.name,  100) || '';
-  const email = trimStr(req.body.email, 200) || '';
+  const name     = trimStr(req.body.name,     100) || '';
+  const email    = trimStr(req.body.email,    200) || '';
+  const position = trimStr(req.body.position, 100) || null;
   const links = parseLinks(Array.isArray(req.body.links) ? req.body.links : []);
   const id = req.params.id;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const { rows: cRows } = await client.query(
+      `SELECT challenger_position FROM challenges WHERE id = $1`, [id]
+    );
+    const posCol = cRows[0]?.challenger_position === 'A' ? 'position_a' : 'position_b';
+    const posUpdate = position !== null ? `, ${posCol} = $5` : '';
+    const params = position !== null
+      ? [name, email, JSON.stringify(links), id, position]
+      : [name, email, JSON.stringify(links), id];
     await client.query(
-      `UPDATE challenges SET challenger_name = $1, challenger_email = $2, challenger_links = $3 WHERE id = $4`,
-      [name, email, JSON.stringify(links), id]
+      `UPDATE challenges SET challenger_name = $1, challenger_email = $2, challenger_links = $3${posUpdate} WHERE id = $4`,
+      params
     );
     if (!name) {
       await client.query(`DELETE FROM acceptances WHERE challenge_id = $1`, [id]);
@@ -1050,8 +1059,9 @@ app.post('/admin/api/challenges/:id/scheduling', requireAdmin, async (req, res) 
 });
 
 app.post('/admin/api/challenges/:id/acceptor', requireAdmin, async (req, res) => {
-  const name  = trimStr(req.body.name,  100) || '';
-  const email = trimStr(req.body.email, 200) || '';
+  const name     = trimStr(req.body.name,     100) || '';
+  const email    = trimStr(req.body.email,    200) || '';
+  const position = trimStr(req.body.position, 100) || null;
   const links = parseLinks(Array.isArray(req.body.links) ? req.body.links : []);
   const id = req.params.id;
 
@@ -1080,6 +1090,15 @@ app.post('/admin/api/challenges/:id/acceptor', requireAdmin, async (req, res) =>
         `INSERT INTO acceptances (id, challenge_id, acceptor_name, acceptor_email, acceptor_links) VALUES ($1,$2,$3,$4,$5)`,
         [randomUUID(), id, name, email, JSON.stringify(links)]
       );
+    }
+
+    // Save position label for the acceptor's slot (opposite of challenger's)
+    if (position !== null) {
+      const { rows: pRows } = await client.query(
+        `SELECT challenger_position FROM challenges WHERE id = $1`, [id]
+      );
+      const posCol = pRows[0]?.challenger_position === 'A' ? 'position_b' : 'position_a';
+      await client.query(`UPDATE challenges SET ${posCol} = $1 WHERE id = $2`, [position, id]);
     }
 
     // After upsert: match the debate if both sides now have names and it's still open

@@ -172,11 +172,12 @@
       border-radius: 20px;
     }
 
-    .status-badge.pending { background: #fff8e1; color: #c07000; }
-    .status-badge.open    { background: #e8f5e9; color: #1f7a45; }
-    .status-badge.matched { background: #e3f2fd; color: #1565c0; }
-    .status-badge.closed  { background: #f5f5f5; color: #888; }
-    .status-badge.deleted { background: #fff0f0; color: #c00000; }
+    .status-badge.pending   { background: #fff8e1; color: #c07000; }
+    .status-badge.open      { background: #e8f5e9; color: #1f7a45; }
+    .status-badge.matched   { background: #e3f2fd; color: #1565c0; }
+    .status-badge.closed    { background: #f5f5f5; color: #888; }
+    .status-badge.deleted   { background: #fff0f0; color: #c00000; }
+    .status-badge.completed { background: #f3e5f5; color: #6a1b9a; }
 
     /* ── Participant grid ── */
     .admin-participants {
@@ -282,14 +283,16 @@
       transition: background 0.12s;
     }
 
-    .action-btn.close-btn  { background: #f5eaea; color: #4C0000; }
-    .action-btn.close-btn:hover  { background: #ead4d4; }
-    .action-btn.reopen-btn { background: #e8f5e9; color: #1f7a45; }
-    .action-btn.reopen-btn:hover { background: #c8e6c9; }
-    .action-btn.delete-btn { background: #fff0f0; color: #c00000; }
-    .action-btn.delete-btn:hover { background: #ffe0e0; }
-    .action-btn.confirm-btn { background: #e8f5e9; color: #1f7a45; padding: 1px 6px; font-size: 11px; vertical-align: middle; }
-    .action-btn.confirm-btn:hover { background: #c8e6c9; }
+    .action-btn.close-btn      { background: #f5eaea; color: #4C0000; }
+    .action-btn.close-btn:hover      { background: #ead4d4; }
+    .action-btn.reopen-btn     { background: #e8f5e9; color: #1f7a45; }
+    .action-btn.reopen-btn:hover     { background: #c8e6c9; }
+    .action-btn.delete-btn     { background: #fff0f0; color: #c00000; }
+    .action-btn.delete-btn:hover     { background: #ffe0e0; }
+    .action-btn.confirm-btn    { background: #e8f5e9; color: #1f7a45; padding: 1px 6px; font-size: 11px; vertical-align: middle; }
+    .action-btn.confirm-btn:hover    { background: #c8e6c9; }
+    .action-btn.completed-btn  { background: #f3e5f5; color: #6a1b9a; }
+    .action-btn.completed-btn:hover  { background: #e1bee7; }
 
     /* ── Pending notice ── */
     .pending-notice {
@@ -501,6 +504,7 @@
     <div class="stat-card"><div class="stat-num" id="stat-open">—</div><div class="stat-label">Open</div></div>
     <div class="stat-card"><div class="stat-num" id="stat-matched">—</div><div class="stat-label">Matched</div></div>
     <div class="stat-card"><div class="stat-num" id="stat-closed">—</div><div class="stat-label">Closed</div></div>
+    <div class="stat-card"><div class="stat-num" id="stat-completed">—</div><div class="stat-label">Completed</div></div>
     <div class="stat-card"><div class="stat-num" id="stat-total">—</div><div class="stat-label">Total</div></div>
   </div>
 
@@ -556,6 +560,7 @@
     <button class="filter-btn" data-filter="open">Open</button>
     <button class="filter-btn" data-filter="matched">Matched</button>
     <button class="filter-btn" data-filter="closed">Closed</button>
+    <button class="filter-btn" data-filter="completed">Archive</button>
   </div>
 
   <div id="challenges-list">
@@ -563,20 +568,25 @@
   </div>
 
   <!-- ── Verified debaters ── -->
-  <h2 class="section-heading">Verified Mute Points Debaters</h2>
-  <p style="font-size:14px;font-weight:300;color:#666;margin-bottom:20px;line-height:1.6;">
-    People marked here get a "Verified debater" badge on their challenge cards.
-  </p>
-  <div class="vd-add-row">
-    <input type="email" name="vd-email" placeholder="Email address" id="vd-email">
-    <button class="vd-add-btn" id="vd-add-btn">Add</button>
+  <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:2px solid #4C0000;margin:48px 0 20px">
+    <h2 class="section-heading" style="margin:0;padding:0;border:none">Verified Mute Points Debaters</h2>
+    <button id="vd-toggle-btn" onclick="toggleVerifiedDebaters()" style="font-family:'Josefin Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;padding:5px 14px;background:#f5eaea;color:#4C0000;border:none;border-radius:3px;cursor:pointer">Show</button>
   </div>
-  <div style="margin-bottom:16px">
-    <textarea id="vd-bulk" placeholder="Or paste multiple emails, one per line…" style="font-family:'Josefin Sans',sans-serif;font-size:13px;padding:8px 12px;border:1.5px solid #d0b0b0;border-radius:4px;outline:none;width:100%;min-height:80px;resize:vertical;display:block;margin-bottom:6px"></textarea>
-    <button class="vd-add-btn" id="vd-bulk-btn">Add all</button>
-    <span id="vd-bulk-status" style="font-size:13px;font-weight:300;color:#666;margin-left:10px"></span>
+  <div id="vd-section" style="display:none">
+    <p style="font-size:14px;font-weight:300;color:#666;margin-bottom:20px;line-height:1.6;">
+      People marked here get a "Verified debater" badge on their challenge cards.
+    </p>
+    <div class="vd-add-row">
+      <input type="email" name="vd-email" placeholder="Email address" id="vd-email">
+      <button class="vd-add-btn" id="vd-add-btn">Add</button>
+    </div>
+    <div style="margin-bottom:16px">
+      <textarea id="vd-bulk" placeholder="Or paste multiple emails, one per line…" style="font-family:'Josefin Sans',sans-serif;font-size:13px;padding:8px 12px;border:1.5px solid #d0b0b0;border-radius:4px;outline:none;width:100%;min-height:80px;resize:vertical;display:block;margin-bottom:6px"></textarea>
+      <button class="vd-add-btn" id="vd-bulk-btn">Add all</button>
+      <span id="vd-bulk-status" style="font-size:13px;font-weight:300;color:#666;margin-left:10px"></span>
+    </div>
+    <div id="vd-list"><div class="admin-info" style="padding:20px 0">Loading…</div></div>
   </div>
-  <div id="vd-list"><div class="admin-info" style="padding:20px 0">Loading…</div></div>
 
 </div>
 
@@ -702,9 +712,13 @@ function renderCard(c) {
   const slotB = renderSlot(c.position_b, slotBName, slotBEmail, slotBLinks, !slotBName, slotBAction, c.id);
 
   let actions = '';
-  if (c.status === 'pending')  actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Publish</button>`;
-  if (c.status === 'closed') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Reopen</button>`;
-  if (c.status === 'matched') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="unmatch">Unmatch</button>`;
+  if (c.status === 'pending')   actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Publish</button>`;
+  if (c.status === 'closed')    actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Reopen</button>`;
+  if (c.status === 'completed') actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="open">Reopen</button>`;
+  if (c.status === 'matched') {
+    actions = `<button class="action-btn reopen-btn" data-id="${c.id}" data-action="unmatch">Unmatch</button>`;
+    actions += ` <button class="action-btn completed-btn" data-id="${c.id}" data-action="completed">Debate took place</button>`;
+  }
   actions += ` <button class="action-btn delete-btn" data-id="${c.id}" data-action="remove">Remove</button>`;
 
   const pendingAcceptance = c.pending_name
@@ -847,12 +861,16 @@ function renderCard(c) {
 
 function applyFilter() {
   const list = document.getElementById('challenges-list');
-  const filtered = currentFilter === 'all'
-    ? allChallenges
-    : allChallenges.filter(c => c.status === currentFilter);
+  let filtered;
+  if (currentFilter === 'all') {
+    filtered = allChallenges.filter(c => c.status !== 'completed');
+  } else {
+    filtered = allChallenges.filter(c => c.status === currentFilter);
+  }
 
   if (!filtered.length) {
-    list.innerHTML = `<div class="admin-info">No challenges with status "${currentFilter}".</div>`;
+    const label = currentFilter === 'completed' ? 'archive' : `status "${currentFilter}"`;
+    list.innerHTML = `<div class="admin-info">No challenges in ${label}.</div>`;
     return;
   }
   list.innerHTML = filtered.map(renderCard).join('');
@@ -872,13 +890,14 @@ async function loadChallenges() {
     }
     allChallenges = await res.json();
 
-    const counts = { pending: 0, open: 0, matched: 0, closed: 0, deleted: 0 };
+    const counts = { pending: 0, open: 0, matched: 0, closed: 0, deleted: 0, completed: 0 };
     allChallenges.forEach(c => { if (counts[c.status] !== undefined) counts[c.status]++; });
-    document.getElementById('stat-pending').textContent = counts.pending;
-    document.getElementById('stat-open').textContent    = counts.open;
-    document.getElementById('stat-matched').textContent = counts.matched;
-    document.getElementById('stat-closed').textContent  = counts.closed;
-    document.getElementById('stat-total').textContent   = allChallenges.length;
+    document.getElementById('stat-pending').textContent   = counts.pending;
+    document.getElementById('stat-open').textContent      = counts.open;
+    document.getElementById('stat-matched').textContent   = counts.matched;
+    document.getElementById('stat-closed').textContent    = counts.closed;
+    document.getElementById('stat-completed').textContent = counts.completed;
+    document.getElementById('stat-total').textContent     = allChallenges.length;
 
     applyFilter();
   } catch (err) {
@@ -1287,6 +1306,15 @@ document.querySelectorAll('.filter-btn').forEach(btn => {
   });
 });
 
+function toggleVerifiedDebaters() {
+  const section = document.getElementById('vd-section');
+  const btn = document.getElementById('vd-toggle-btn');
+  const hidden = section.style.display === 'none';
+  section.style.display = hidden ? 'block' : 'none';
+  btn.textContent = hidden ? 'Hide' : 'Show';
+  if (hidden) loadVerifiedDebaters();
+}
+
 document.getElementById('vd-add-btn').addEventListener('click', addVerifiedDebater);
 document.getElementById('vd-bulk-btn').addEventListener('click', bulkAddVerifiedDebaters);
 
@@ -1348,7 +1376,6 @@ document.getElementById('ctf-submit').addEventListener('click', async () => {
 });
 
 loadChallenges();
-loadVerifiedDebaters();
 </script>
 </body>
 </html>

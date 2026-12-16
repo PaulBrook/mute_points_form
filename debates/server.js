@@ -38,7 +38,7 @@ async function initSchema() {
       challenger_email    TEXT NOT NULL,
       challenger_links    JSONB NOT NULL DEFAULT '[]',
       status              TEXT NOT NULL DEFAULT 'pending'
-                            CHECK(status IN ('pending','open','matched','closed','deleted')),
+                            CHECK(status IN ('pending','open','matched','closed','deleted','completed')),
       verify_token        TEXT UNIQUE,
       verify_expires      TIMESTAMPTZ,
       created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -66,6 +66,11 @@ async function initSchema() {
 
     ALTER TABLE pending_acceptances ADD COLUMN IF NOT EXISTS acceptor_position TEXT;
     ALTER TABLE challenges ALTER COLUMN challenger_position DROP NOT NULL;
+
+    -- Migrate status CHECK constraint to include 'completed'
+    ALTER TABLE challenges DROP CONSTRAINT IF EXISTS challenges_status_check;
+    ALTER TABLE challenges ADD CONSTRAINT challenges_status_check
+      CHECK(status IN ('pending','open','matched','closed','deleted','completed'));
     ALTER TABLE challenges ADD COLUMN IF NOT EXISTS scheduling_invite TEXT DEFAULT '';
     ALTER TABLE challenges ADD COLUMN IF NOT EXISTS scheduling_result TEXT DEFAULT '';
     ALTER TABLE challenges ADD COLUMN IF NOT EXISTS acceptor_name  TEXT DEFAULT '';
@@ -918,7 +923,7 @@ app.post('/admin/api/challenges/:id/schedule-time', requireAdmin, async (req, re
 
 app.post('/admin/api/challenges/:id/status', requireAdmin, async (req, res) => {
   const { status } = req.body;
-  if (!['open', 'closed'].includes(status)) {
+  if (!['open', 'closed', 'completed'].includes(status)) {
     return res.status(400).json({ error: 'Invalid status.' });
   }
   try {

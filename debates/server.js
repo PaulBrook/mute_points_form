@@ -1250,9 +1250,21 @@ function formatDebateDateUK(utcIso) {
 }
 
 function formatTimeInTz(utcIso, tz) {
-  return new Date(utcIso).toLocaleString('en-US', {
-    timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true,
-  }) + ` (${tz})`;
+  const d = new Date(utcIso);
+  const getParts = (timezone) => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone, year: 'numeric', month: 'numeric', day: 'numeric',
+    }).formatToParts(d);
+    return Object.fromEntries(parts.filter(p => p.type !== 'literal').map(p => [p.type, p.value]));
+  };
+  const ukParts = getParts('Europe/London');
+  const tzParts = getParts(tz);
+  const timeStr = d.toLocaleString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true });
+  if (ukParts.day !== tzParts.day || ukParts.month !== tzParts.month || ukParts.year !== tzParts.year) {
+    const dateStr = d.toLocaleString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' });
+    return `${timeStr} on ${dateStr} (${tz})`;
+  }
+  return `${timeStr} (${tz})`;
 }
 
 function buildConfirmHtml(body, subs) {

@@ -1249,22 +1249,16 @@ function formatDebateDateUK(utcIso) {
   });
 }
 
-function formatTimeInTz(utcIso, tz) {
+function getDateKey(utcIso, tz) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric' }).format(new Date(utcIso));
+}
+
+function formatTimeInTz(utcIso, tz, includeDate = true) {
   const d = new Date(utcIso);
-  const getParts = (timezone) => {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone, year: 'numeric', month: 'numeric', day: 'numeric',
-    }).formatToParts(d);
-    return Object.fromEntries(parts.filter(p => p.type !== 'literal').map(p => [p.type, p.value]));
-  };
-  const ukParts = getParts('Europe/London');
-  const tzParts = getParts(tz);
   const timeStr = d.toLocaleString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true });
-  if (ukParts.day !== tzParts.day || ukParts.month !== tzParts.month || ukParts.year !== tzParts.year) {
-    const dateStr = d.toLocaleString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' });
-    return `${timeStr} on ${dateStr} (${tz})`;
-  }
-  return `${timeStr} (${tz})`;
+  if (!includeDate) return `${timeStr} (${tz})`;
+  const dateStr = d.toLocaleString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  return `${dateStr} at ${timeStr} (${tz})`;
 }
 
 function buildConfirmHtml(body, subs) {
@@ -1280,7 +1274,8 @@ function buildConfirmHtml(body, subs) {
   }
 
   // Linkify bare URLs
-  html = html.replace(/(https?:\/\/[^\s<]+|(?:youtube\.com)\/[^\s<]+)/g, url => {
+  html = html.replace(/(https?:\/\/[^\s<]+|(?:youtube\.com)\/[^\s<]+)/g, (url) => {
+    url = url.replace(/[.)]+$/, '');
     const href = url.startsWith('http') ? url : 'https://' + url;
     return `<a href="${href}">${url}</a>`;
   });
@@ -1538,7 +1533,7 @@ app.post('/admin/api/challenges/:id/send-confirmation-email', requireAdmin, asyn
       debateTitle: ch.title,
       debateDate:  formatDebateDateUK(ch.scheduled_at),
       tz1Time:     formatTimeInTz(ch.scheduled_at, tz1),
-      tz2Time:     tz2 && tz2 !== tz1 ? formatTimeInTz(ch.scheduled_at, tz2) : null,
+      tz2Time:     tz2 && tz2 !== tz1 ? formatTimeInTz(ch.scheduled_at, tz2, getDateKey(ch.scheduled_at, tz2) !== getDateKey(ch.scheduled_at, tz1)) : null,
       position1:   challengerPos,
       position2:   acceptorPos,
     });
